@@ -16,5 +16,7 @@ Cada grupo juega en su propia sala agregando `?sala=nombre` al link, por ejemplo
 
 - No hay email: cada quien entra con apodo + PIN de 4 dígitos por sala. Con el mismo apodo y PIN se recupera el cartón, la dorada y las apuestas en cualquier navegador o celular. El navegador recuerda la sesión, así que el PIN solo se pide al cambiar de dispositivo.
 - El PIN se guarda cifrado (SHA-256), pero con 4 dígitos no es seguridad real: es para que nadie use tu apodo por accidente.
-- Cualquiera con el link puede marcar eventos y, con el modo anfitrión, anunciar ganadores. Es un juego de confianza entre amigos.
+- Cualquiera con el link puede marcar casillas del bingo.
+- Modo anfitrión: el primero que lo prende en una sala elige el PIN de anfitrión de esa sala. Solo quien sepa ese PIN puede anunciar ganadores, marcar resultados de más o menos y cerrar o reabrir las apuestas. Cada sala tiene el suyo.
+- ¿Olvidaste el PIN de anfitrión? En Supabase → Table Editor → estado, borra la fila con col = ganadores e id = _admin de tu sala, y el siguiente que prenda el modo elige uno nuevo.
 - La anon key es pública por diseño; nunca subas la `service_role` key.

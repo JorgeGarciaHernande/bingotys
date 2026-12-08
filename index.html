@@ -67,6 +67,12 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
     <div class="status" id="status">Conectando…</div>
   </div>
 </header>
+<div class="join" id="hostAuth">
+  <strong>PIN de anfitrión</strong>
+  <div id="hostTxt" style="font-size:15px;color:var(--mut)"></div>
+  <form id="hostForm"><input class="srch" id="hostPin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="PIN de anfitrión (4 a 8 números)" autocomplete="off" required><button class="btn">Entrar como anfitrión</button><button type="button" class="btn ghost" id="hostCancel">Cancelar</button></form>
+  <div id="hostErr" role="alert" style="color:#ff9fb8;font-size:15px;margin-top:8px"></div>
+</div>
 <div class="lockban" id="lockBan" role="status"></div>
 <nav class="tabs" aria-label="Juegos">
   <a href="#bingo" data-tab="bingo">Bingo</a>
@@ -349,7 +355,7 @@ let marked={},winners={},omres={};
 try{marked=JSON.parse(ls.get("goty.marks")||"{}");winners=JSON.parse(ls.get("goty.win")||"{}");omres=JSON.parse(ls.get("goty.omres")||"{}")}catch(e){}
 let players={};
 let cel=+(ls.get("goty.cel")||0);
-let hosting=ls.get("goty.host")==="1";
+let hosting=false;
 let fFilter="all",bFilter="all",pick=[],tab="bingo";
 
 const isOn=id=>id==="free"||!!(marked[id]&&marked[id].on);
@@ -501,7 +507,26 @@ $("bfill").addEventListener("click",()=>{const pool=shuffle(allIds(bFilter==="h"
 $("bsave").addEventListener("click",async()=>{if(pick.length!==24)return;if(locked()){lockedMsg();closeBuild();return}me.modo="propio";me.carton=pick.slice(0,12).concat(["free"],pick.slice(12));await savePlayer();closeBuild();render();toast("Tu cartón armado ya está en juego.")});
 $("reroll").addEventListener("click",()=>{const b=$("reroll");const go=async()=>{if(locked()){lockedMsg();return}me.semilla=newSeed();await savePlayer();render();toast("Cartón nuevo listo.")};if(score(me).n>0)sure(b,go);else go()});
 $("goldSave").addEventListener("click",async()=>{if(needName())return;if(locked()){lockedMsg();return}const v=$("goldSel").value;if(!v){toast("Elige un evento extremo primero.");return}me.dorada=v;await savePlayer();render();toast("Casilla dorada apostada. Que no se te escape.")});
-$("host").addEventListener("click",()=>{hosting=!hosting;ls.set("goty.host",hosting?"1":"0");applyHost();render()});
+function setHosting(v){hosting=v;try{ls.set("goty.host."+SALA,v?"1":"0")}catch(e){}applyHost();render()}
+const hostOk=()=>{const a=winners._admin;return !!(a&&a.pin&&ls.get("goty.hostok."+SALA)===a.pin)};
+function showHostAuth(){const a=winners._admin;$("hostAuth").classList.add("on");$("hostErr").textContent="";
+  $("hostTxt").textContent=a&&a.pin?"Esta sala ya tiene anfitrión. Escribe el PIN de anfitrión para entrar al modo.":"Esta sala todavía no tiene anfitrión. El PIN que pongas será el PIN de anfitrión de la sala; no lo compartas con quien no deba anunciar resultados.";
+  $("hostPin").value="";$("hostPin").focus()}
+$("host").addEventListener("click",()=>{
+  if(hosting){setHosting(false);return}
+  if(!shared){toast("Espera a que conecte con la sala.");return}
+  if(needName())return;
+  if(hostOk()){setHosting(true);return}
+  showHostAuth();
+});
+$("hostCancel").addEventListener("click",()=>$("hostAuth").classList.remove("on"));
+$("hostForm").addEventListener("submit",async e=>{e.preventDefault();
+  const pin=$("hostPin").value.trim();if(!/^\d{4,8}$/.test(pin)){$("hostErr").textContent="El PIN de anfitrión son de 4 a 8 números.";return}
+  const hp=await sha(SALA+"|host|"+pin);const a=winners._admin;
+  if(a&&a.pin&&a.pin!==hp){$("hostErr").textContent="PIN de anfitrión incorrecto.";return}
+  if(!(a&&a.pin)){const next={pin:hp,por:me.apodo,t:Date.now()};winners._admin=next;try{await db.collection("ganadores").doc("_admin").set(next)}catch(err){delete winners._admin;$("hostErr").textContent="No se pudo guardar el PIN. Revisa tu conexión.";return}toast("Ahora eres el anfitrión de la sala "+SALA+".")}
+  ls.set("goty.hostok."+SALA,hp);$("hostAuth").classList.remove("on");setHosting(true);
+});
 function renderLock(){
   const L=winners._lock,on=locked();
   if(!sureHtml.has($("lockBtn")))$("lockBtn").textContent=on?"Reabrir apuestas":"Cerrar apuestas";$("lockBtn").classList.toggle("on",on);
@@ -606,7 +631,7 @@ const timer=setTimeout(()=>goLocal("Sin conexión · modo local"),10000);
   const got={e:false,p:false};
   const ready=()=>{if(got.e&&got.p&&!shared){clearTimeout(timer);shared=true;$("status").textContent="En vivo · sala "+SALA;$("status").classList.add("live")}};
   db.collection("eventos").onSnapshot(snap=>{marked=toMap(snap);got.e=true;ready();render()},()=>{clearTimeout(timer);goLocal("No se pudo conectar · modo local")});
-  db.collection("ganadores").onSnapshot(snap=>{winners=toMap(snap);render()},()=>{});
+  db.collection("ganadores").onSnapshot(snap=>{winners=toMap(snap);const ok=hostOk();if(hosting&&!ok){hosting=false;applyHost()}else if(!hosting&&ok&&ls.get("goty.host."+SALA)==="1"){hosting=true;applyHost()}render()},()=>{});
   db.collection("omres").onSnapshot(snap=>{omres=toMap(snap);render()},()=>{});
   db.collection("jugadores").onSnapshot(snap=>{players=toMap(snap);
     const mine=uid?players[uid]:null;
