@@ -1,8 +1,8 @@
-// Pega aquí los datos de tu proyecto de Supabase (Project Settings → API).
-// La "anon public key" está hecha para ir en el navegador; no pongas nunca la service_role key.
+// Datos públicos del proyecto de Supabase. La publishable key está hecha para ir en el navegador;
+// nunca pongas aquí la secret / service_role key.
 window.GOTY_CONFIG = {
-  SUPABASE_URL: "https://TU_PROYECTO.supabase.co",
-  SUPABASE_ANON_KEY: "TU_ANON_KEY",
+  SUPABASE_URL: "https://axmdlpypuzicqikxegll.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_l_RXsbtrVnp4iqL6RUwj4Q_MRtF31yF",
   // Sala por defecto. Cada grupo puede usar la suya con ?sala=nombre en el link.
   SALA: "general"
 };
