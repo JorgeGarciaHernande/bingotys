@@ -1,0 +1,20 @@
+# Bingo de los GOTY
+
+Bingo en vivo, quiniela y apuestas de "más o menos" para ver The Game Awards 2026 con amigos. Página estática (GitHub Pages) con Supabase para guardar y sincronizar en tiempo real.
+
+## Puesta en marcha
+
+1. **Supabase**: crea un proyecto gratis en supabase.com, abre *SQL Editor*, pega `supabase.sql` y dale *Run*.
+2. **Llaves**: en *Project Settings → API* copia la *Project URL* y la *anon public key* y pégalas en `config.js`.
+3. **GitHub Pages**: en el repo, *Settings → Pages → Deploy from a branch → main / (root)*. En un minuto queda en `https://<usuario>.github.io/<repo>/`.
+
+## Salas
+
+Cada grupo juega en su propia sala agregando `?sala=nombre` al link, por ejemplo `.../?sala=primos`. El botón "Copiar link de la sala" copia el link de la sala actual.
+
+## Notas
+
+- No hay email: cada quien entra con apodo + PIN de 4 dígitos por sala. Con el mismo apodo y PIN se recupera el cartón, la dorada y las apuestas en cualquier navegador o celular. El navegador recuerda la sesión, así que el PIN solo se pide al cambiar de dispositivo.
+- El PIN se guarda cifrado (SHA-256), pero con 4 dígitos no es seguridad real: es para que nadie use tu apodo por accidente.
+- Cualquiera con el link puede marcar eventos y, con el modo anfitrión, anunciar ganadores. Es un juego de confianza entre amigos.
+- La anon key es pública por diseño; nunca subas la `service_role` key.

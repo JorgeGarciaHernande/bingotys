@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bingo de los GOTY</title>
+<meta name="description" content="Noche de juegos para ver The Game Awards con amigos: bingo en vivo con cartones normales, extremos o armados a mano, una casilla dorada secreta, quiniela de ganadores por categoría y apuestas de más o menos. Cualquiera marca lo que va pasando y todos los cartones y el marcador de puntos se actualizan al instante. Estilo de cartón de bingo de feria con columnas de colores sobre fondo índigo de noche.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fiesta de amigos, juguetón pero legible a media gala.
+   IDEA: cartón de bingo de feria con columnas de color, cruzado con los botones de colores de un control.
+   PICTURE: el cartón GOTY★ 5x5 es la pieza central; cada ficha toma el color de su columna.
+   COLOUR and TYPE: noche índigo, papel blanco, cinco colores de columna, amarillo trofeo, naranja para lo extremo; Bungee + Atkinson Hyperlegible.
+   LAYOUT: pestañas Bingo / Quiniela / Más o menos a la izquierda, marcador fijo a la derecha; en móvil todo apilado. */
+:root{color-scheme:dark;--c0:#ff4f7b;--c1:#ffb21e;--c2:#20c997;--c3:#3aa0ff;--c4:#a77bff;--bg:#15123a;--bg2:#221d55;--line:#3a3484;--paper:#ffffff;--ink:#f3f1ff;--mut:#a9a3d9;--cink:#1a1640;--dab:#20c997;--gold:#ffd23f;--hot:#ff7a1a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 70% at 50% -10%,#2c2678,var(--bg) 60%);background-color:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3,.disp{font-family:Bungee,Impact,sans-serif;font-weight:400;letter-spacing:.01em;line-height:1.05;margin:0}
+button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px) 48px}
+.btn{min-height:44px;padding:10px 16px;border-radius:10px;border:0;background:var(--gold);color:#15123a;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{min-height:36px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--mut);font-size:14px}
+.chips button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.srch{width:100%;font-size:16px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:#0f0d2b;color:var(--ink);min-height:44px}
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:16px}
+.panel h2{font-size:22px;margin-bottom:10px}
+.note{font-size:14px;color:var(--mut);margin:10px 4px 0}
+.hot{color:var(--hot)}.goldt{color:var(--gold)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 24px;margin-bottom:16px}
+header h1{font-size:clamp(32px,5vw,48px);text-wrap:balance}
+header h1 span{color:var(--gold)}
+.when{color:var(--mut);font-size:15px}.when b{color:var(--ink)}
+.hstat{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{font-size:14px;padding:6px 12px;border-radius:99px;background:var(--bg2);border:1px solid var(--line);color:var(--mut)}
+.status.live{color:#7ef0cf;border-color:#20c99766}
+.host{min-height:36px;font-size:14px;padding:4px 12px;border-radius:99px;border:1px dashed var(--mut);background:transparent;color:var(--mut)}
+.host.on{background:var(--gold);color:#15123a;border:1px solid var(--gold);font-weight:700}
+nav.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:18px;border-bottom:1px solid var(--line)}
+nav.tabs a{flex:none;padding:10px 16px;color:var(--mut);text-decoration:none;font-weight:700;border-bottom:3px solid transparent;min-height:44px}
+nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
+</style>
+<header>
+  <div>
+    <h1>Bingo de los <span>GOTY</span></h1>
+    <div class="when" id="when">The Game Awards · jueves 10 de diciembre</div>
+  </div>
+  <div class="hstat">
+    <button class="host" id="host" aria-pressed="false">Modo anfitrión: apagado</button>
+    <button class="host" id="share">Copiar link de la sala</button>
+    <button class="host" id="logout" hidden>Cambiar de jugador</button>
+    <div class="status" id="status">Conectando…</div>
+  </div>
+</header>
+<nav class="tabs" aria-label="Juegos">
+  <a href="#bingo" data-tab="bingo">Bingo</a>
+  <a href="#quiniela" data-tab="quiniela">Quiniela</a>
+  <a href="#masomenos" data-tab="masomenos">Más o menos</a>
+</nav>
+
+<style>
+.join{display:none;background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:18px}
+.join.on{display:block}
+.join form{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.join input{flex:1 1 220px}
+</style>
+<section class="join" id="join">
+  <strong>Entra con tu apodo y un PIN de 4 dígitos</strong>
+  <div style="font-size:15px;color:var(--mut)">Si es tu primera vez, el PIN que pongas queda como tuyo. Con el mismo apodo y PIN recuperas tu cartón y tus apuestas en cualquier celular o navegador.</div>
+  <form id="joinForm"><input class="srch" id="apodo" maxlength="20" placeholder="Tu apodo (ej. Yorsh)" autocomplete="nickname" required><input class="srch" id="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="PIN (4 dígitos)" autocomplete="off" required style="flex:0 1 170px"><button class="btn">Entrar a jugar</button></form>
+  <div id="joinErr" role="alert" style="color:#ff9fb8;font-size:15px;margin-top:8px"></div>
+</section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.tab{display:none}.tab.on{display:block}
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.modes button{flex:1 1 120px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font-weight:700;padding:6px 10px;line-height:1.15}
+.modes button small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+.modes button.sel{background:var(--paper);color:var(--cink);border-color:var(--paper)}
+.modes button.sel small{color:#6a66a0}
+.modes button[data-mode=extremo].sel{background:var(--hot);border-color:var(--hot);color:#15123a}
+.modes button[data-mode=extremo].sel small{color:#3a1300}
+.card{background:var(--paper);color:var(--cink);border-radius:18px;padding:clamp(10px,1.6vw,18px);box-shadow:0 28px 60px -20px #000a,0 0 0 6px #ffffff22}
+.card.x{box-shadow:0 24px 50px -18px #000c,0 0 0 6px var(--hot)}
+.cardtop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;padding:2px 4px 10px;font-size:14px;color:#6a66a0}
+.cardtop b{color:var(--cink)}
+.heads,.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,.8vw,8px)}
+.heads{margin-bottom:clamp(6px,1vw,10px)}
+.heads div{font-family:Bungee,sans-serif;text-align:center;font-size:clamp(20px,3vw,32px);line-height:1;color:#fff;background:var(--h);border-radius:12px;padding:10px 0 8px;box-shadow:inset 0 -4px 0 #0002}
+.heads div:nth-child(1){--h:var(--c0)}.heads div:nth-child(2){--h:var(--c1)}.heads div:nth-child(3){--h:var(--c2)}.heads div:nth-child(4){--h:var(--c3)}.heads div:nth-child(5){--h:var(--c4)}
+.card.x .heads div{--h:var(--hot)}
+.cell{position:relative;aspect-ratio:1/1;border:2px solid #e6e3fa;background:#fff;border-radius:10px;padding:6px;font-size:clamp(13px,1.35vw,15px);line-height:1.15;color:var(--cink);display:flex;align-items:center;justify-content:center;text-align:center;hyphens:auto;overflow:hidden;transition:transform .12s}
+.cell:hover{transform:translateY(-2px);border-color:#c8c3f0}
+.cell span{position:relative;z-index:1}
+.cell.hard{background:linear-gradient(225deg,var(--hot) 0 14px,#fff 14px)}
+.cell::after{content:"";position:absolute;top:50%;left:50%;width:82%;aspect-ratio:1/1;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--k) 45%,#fff),var(--k) 58%,color-mix(in srgb,var(--k) 70%,#000));opacity:0;transform:translate(-50%,-50%) scale(.4);transition:opacity .18s,transform .25s cubic-bezier(.3,1.6,.5,1);mix-blend-mode:multiply}
+.cell.on::after{opacity:.75;transform:translate(-50%,-50%) scale(1)}
+.cell.on{border-color:var(--k);font-weight:600}
+.cell.win{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
+.cell.free{background:var(--cink);color:var(--gold);border-color:var(--cink);font-weight:700}
+.cell.free::after{display:none}
+@media(max-width:520px){.cell{padding:3px;font-size:13px;border-radius:7px;aspect-ratio:auto;min-height:84px}.cell::after{width:88%}}
+.cardfoot{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.gold{margin-top:18px;background:linear-gradient(135deg,#3d3480,#221d55 70%);border:1px solid #6b62c9;border-radius:16px;padding:16px}
+.gold h2{font-size:22px;color:var(--gold);margin-bottom:4px}
+.gold .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.gold select{flex:1 1 240px;font-size:16px;min-height:44px;border-radius:10px;border:1px solid #6b62c9;background:#0f0d2b;color:var(--ink);padding:8px 10px}
+.gold .pick{font-family:Bungee,sans-serif;font-size:20px;margin-top:8px}
+.gold .pick.hit{color:var(--gold)}
+</style>
+<div class="main">
+<div>
+<section class="tab" id="tab-bingo">
+ <div id="play">
+  <div class="modes" role="group" aria-label="Tipo de cartón">
+    <button data-mode="normal">Normal<small>Lo que casi siempre pasa</small></button>
+    <button data-mode="extremo">Extremo<small>Sin casilla libre, puro milagro</small></button>
+    <button data-mode="propio">Armado<small>Tú eliges las 24</small></button>
+  </div>
+  <div class="card" id="card">
+    <div class="cardtop"><span>Cartón de <b id="who">—</b> · <span id="modeName"></span></span><span id="mine"></span></div>
+    <div class="heads"><div>G</div><div>O</div><div>T</div><div>Y</div><div>★</div></div>
+    <div class="grid" id="grid"></div>
+  </div>
+  <div class="cardfoot">
+    <button class="btn ghost" id="reroll">Cambiar de cartón</button>
+    <button class="btn ghost" id="openBuild">Armar mi cartón</button>
+    <button class="btn ghost dl" id="dlPng" hidden>Guardar PNG</button>
+    <button class="btn ghost dl" id="dlPdf" hidden>Guardar PDF</button>
+  </div>
+  <p class="note">Toca una casilla cuando pase en la gala: se marca para todos. Puntos: casilla normal 1, extrema <span class="hot">3</span>, línea +5, apagón (cartón lleno) +20.</p>
+
+  <div class="gold">
+    <h2>Casilla dorada</h2>
+    <div style="font-size:15px">Apuesta secreta a <b>un solo evento extremo</b>. Si pasa, ganas <b class="goldt">+25 puntos</b>, esté o no en tu cartón. Nadie ve cuál elegiste hasta que pase, y se cierra cuando empieza la gala.</div>
+    <div class="pick" id="goldPick"></div>
+    <div class="row"><select id="goldSel" aria-label="Elegir casilla dorada"></select><button class="btn" id="goldSave">Apostar</button></div>
+  </div>
+ </div>
+
+<style>
+#build{display:none}#build.on{display:block}
+.bhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.bhead h2{font-size:clamp(24px,3vw,32px)}
+.count{font-family:Bungee,sans-serif;font-size:22px;color:var(--gold)}
+.picks{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:6px;max-height:520px;overflow-y:auto}
+.picks button{width:100%;min-height:52px;display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:center;text-align:left;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);padding:6px 10px;font-size:15px;line-height:1.2}
+.picks button .n{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);display:grid;place-items:center;font-size:13px;font-weight:700}
+.picks button.sel{background:var(--paper);color:var(--cink);border-color:var(--paper)}
+.picks button.sel .n{background:var(--dab);border-color:var(--dab);color:#fff}
+.picks button.h{border-left:5px solid var(--hot)}
+.bfoot{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+ <div id="build" aria-label="Armar cartón">
+  <div class="bhead"><h2>Arma tu cartón</h2><span class="count" id="bcount">0 / 24</span></div>
+  <p class="note" style="margin:0 0 10px">Elige 24 casillas, que se acomodan en el orden en que las tocas (la del centro siempre queda libre). Las de borde naranja son extremas y valen 3 puntos.</p>
+  <div class="chips"><button data-bf="all" class="sel">Todas</button><button data-bf="e">Normales</button><button data-bf="h">Extremas</button></div>
+  <input class="srch" id="bq" type="search" placeholder="Buscar…" aria-label="Buscar casilla" style="margin-bottom:10px">
+  <ul class="picks" id="picks"></ul>
+  <div class="bfoot">
+    <button class="btn" id="bsave" disabled>Usar este cartón</button>
+    <button class="btn ghost" id="bfill">Rellenar al azar</button>
+    <button class="btn ghost" id="bclear">Vaciar</button>
+    <button class="btn ghost" id="bcancel">Cancelar</button>
+  </div>
+ </div>
+</section>
+
+<style>
+.qtop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px;margin-bottom:12px}
+.qtop h2{font-size:clamp(26px,3.4vw,36px)}
+.qsum{font-size:15px;color:var(--mut)}.qsum b{color:var(--ink)}
+.qlist{display:grid;gap:10px}
+.qc{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.qc.done{border-color:#6b62c9}
+.qc h3{font-size:18px;display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
+.qc h3 small{font-family:"Atkinson Hyperlegible",sans-serif;font-size:13px;color:var(--gold);font-weight:700;white-space:nowrap}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:#0f0d2b;color:var(--ink);font-size:15px;text-align:left;line-height:1.2}
+.opts button .v{font-size:13px;color:var(--mut);margin-left:6px}
+.opts button.me{background:var(--paper);color:var(--cink);border-color:var(--paper);font-weight:700}
+.opts button.me .v{color:#6a66a0}
+.opts button.w{background:var(--gold);color:#15123a;border-color:var(--gold);font-weight:700}
+.opts button.miss{text-decoration:line-through;opacity:.7}
+.qres{font-size:14px;margin-top:8px;color:var(--mut)}.qres b{color:var(--ink)}
+.hostbar{display:none;background:#3d3480;border:1px solid var(--gold);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:15px;margin-bottom:12px}
+body.hosting .hostbar{display:block}
+</style>
+<section class="tab" id="tab-quiniela">
+  <div class="qtop"><h2>Quiniela de ganadores</h2><div class="qsum" id="qsum"></div></div>
+  <div class="hostbar">Modo anfitrión: toca un nominado para marcarlo como <b>ganador para todos</b>. Tócalo otra vez para quitarlo.</div>
+  <p class="note" style="margin:0 0 12px">Elige quién gana cada categoría. Puedes cambiar tu voto hasta que anuncien al ganador. Aciertos: 3 puntos, Juego del año <b class="goldt">10</b>. Nominados oficiales de The Game Awards 2026.</p>
+  <div class="qlist" id="qlist"></div>
+</section>
+
+<section class="tab" id="tab-masomenos">
+  <div class="qtop"><h2>Más o menos</h2><div class="qsum" id="osum"></div></div>
+  <div class="hostbar">Modo anfitrión: al final, marca si cada cosa fue <b>más</b> o <b>menos</b>.</div>
+  <p class="note" style="margin:0 0 12px">Apuesta si el número real queda arriba o abajo de la línea. Cada acierto vale 4 puntos. Se cierra cuando empieza la gala. Las líneas son nuestras, puestas a ojo.</p>
+  <div class="qlist" id="olist"></div>
+</section>
+</div>
+
+<style>
+aside{display:grid;gap:18px}
+.board{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.board li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:8px 10px;border-radius:10px;background:#ffffff08}
+.board li.me{outline:1px solid var(--gold)}
+.board .pos{font-family:Bungee,sans-serif;color:var(--gold)}
+.board .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.board .md{font-size:13px;color:var(--mut);font-weight:400;margin-left:6px}
+.board .sc{font-family:Bungee,sans-serif;font-size:18px;text-align:right;white-space:nowrap}
+.board .br{grid-column:2/4;font-size:13px;color:var(--mut)}
+.tag{color:#15123a;background:var(--gold);border-radius:99px;padding:1px 8px;font-weight:700;font-size:13px;margin-left:6px}
+.tag.full{background:var(--hot)}
+.empty{color:var(--mut);font-size:14px}
+.feed{list-style:none;margin:0;padding:0;font-size:14px;display:grid;gap:6px}
+.feed li{color:var(--mut)}.feed li b{color:var(--ink);font-weight:600}
+.evs{list-style:none;margin:0;padding:0;max-height:420px;overflow-y:auto;display:grid;gap:2px}
+.evs button{width:100%;display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;background:transparent;color:var(--ink);border:0;border-radius:8px;padding:8px;min-height:44px}
+.evs button:hover{background:#ffffff0d}
+.evs .dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--mut)}
+.evs .h .dot{border-color:var(--hot)}
+.evs .on .dot{background:var(--dab);border-color:var(--dab)}
+.evs .on .tx{color:#7ef0cf}
+.evs .in{font-size:13px;color:var(--gold);white-space:nowrap}
+</style>
+<aside>
+  <div class="panel"><h2>Marcador</h2><ol class="board" id="board"><li class="empty">Aún no hay jugadores.</li></ol></div>
+  <div class="panel"><h2>Lo último que pasó</h2><ul class="feed" id="feed"><li>Nada marcado todavía.</li></ul></div>
+  <div class="panel" id="evPanel"><h2>Todos los eventos</h2>
+    <div class="chips"><button data-f="all" class="sel">Todos</button><button data-f="e">Normales</button><button data-f="h">Extremos</button><button data-f="mine">En mi cartón</button></div>
+    <input class="srch" id="q" type="search" placeholder="Buscar evento…" aria-label="Buscar evento" style="margin-bottom:10px">
+    <ul class="evs" id="evs"></ul>
+  </div>
+</aside>
+</div>
+
+<style>
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f0d2b;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:min(92vw,460px);text-align:center;z-index:5}
+.toast.on{opacity:1}
+.bing{position:fixed;inset:0;display:none;place-items:center;background:#15123ae8;z-index:9;text-align:center;padding:20px}
+.bing.on{display:grid}
+.bing .disp{font-size:clamp(56px,14vw,150px);color:var(--gold);animation:pop .6s cubic-bezier(.3,1.7,.5,1)}
+.bing p{font-size:18px;margin:6px 0 18px}
+@keyframes pop{from{transform:scale(.3) rotate(-8deg);opacity:0}}
+</style>
+<div class="toast" id="toast" role="status"></div>
+<div class="bing" id="bing"><div><div class="disp" id="bingT">¡BINGO!</div><p id="bingMsg">Completaste una línea.</p><button class="btn" id="bingOk">Seguir jugando</button></div></div>
+
+</div>
+<script>
+{
+const EVENTS=["Geoff dice \"world premiere\"","Aparece Hideo Kojima","Le cortan el discurso con la música","Anuncian un remake o remaster","Un trailer termina en \"Coming 2027\"","No sabes qué juego es hasta el final del trailer","Nintendo anuncia algo","Un actor de Hollywood presenta un premio","Alguien menciona la IA en el escenario","Un ganador agradece a su mamá","Discurso en otro idioma","Shadow drop: \"disponible hoy\"","GTA VI gana GOTY","El GOTY NO es GTA VI","Resident Evil Requiem gana algo","Control Resonant gana algo","Zelda: Ocarina of Time gana algo","007 First Light gana algo","Phantom Blade Zero gana algo","Anuncian un soulslike nuevo","Entregan un premio en menos de 30 segundos","El chat pide Half-Life 3","Anuncian un DLC","Toca la orquesta de The Game Awards","Anuncian película o serie de un juego","Colaboración rara con Fortnite","El ganador acepta por video","Alguien se sube al escenario sin invitación","Nuevo mundo abierto de un estudio chino","Geoff presume récord de espectadores","Comercial de patrocinador (comida o bebida)","Un ganador llora en el escenario","Trailer 100% CGI sin gameplay","La gala dura más de 3 horas","Un indie se roba el show","Anuncian algo de Star Wars o Marvel","Alguien dice \"Thank you, Geoff\"","Cámara al público con cara de aburrido","Mencionan despidos en la industria","Falla técnica en la transmisión","Un estudio japonés gana un premio","Revelan fecha de un juego grande","Aparece un personaje icónico en un cameo","Presentan un juego nuevo de terror",
+"Anuncian un gacha y no lo dicen hasta el final","Geoff dice \"one more thing\"","Sale un animalito tierno en un trailer","Una celebridad admite que casi no juega","Publicidad metida a la fuerza en el escenario","El público abuchea algo","Silencio incómodo después de un anuncio","Aparece un VTuber","Juego acogedor de granja o pueblito","Anuncian algo de FromSoftware","Capcom revive una saga vieja","Anuncian algo de Final Fantasy","Personaje nuevo para un juego de pelea","Ronda rápida: varios premios en un minuto","Geoff dice \"the biggest night in gaming\"","Un desarrollador habla de más","Alguien recibe el premio disfrazado","Trailer sin fecha de lanzamiento","Anuncian un shooter de héroes","Anuncian un juego de móvil que nadie pidió","Mencionan Game Pass","Sale The Witcher 4 en pantalla","Fortnite gana Mejor juego en curso","Aparece Mario, Link o Pikachu en pantalla","Chiste en el escenario que no da risa","Un discurso le tira a la industria","Hablan de precios de juegos o consolas","Anuncian algo para Switch 2","Aparece un streamer famoso","Anuncian un juego de supervivencia y crafteo","Grito random del público","Un ganador sube con todo su equipo","Músico invitado que se vuelve meme","Anuncian algo de Devil May Cry"];
+const HARD=["Anuncian Half-Life 3","Gabe Newell sube al escenario","Anuncian Bloodborne 2 o su remaster","Anuncian Portal 3","Anuncian Left 4 Dead 3","Anuncian una consola nueva","Anuncian Red Dead Redemption 3","Anuncian Bully 2","The Elder Scrolls VI con fecha","Kingdom Hearts IV con fecha","Anuncian Persona 6","Zelda: Ocarina of Time gana GOTY","GTA VI no gana ningún premio","Un solo juego gana 5 premios o más","Geoff se equivoca al leer un ganador","Alguien se tropieza en el escenario","La gala termina en menos de 3 horas","Shigeru Miyamoto aparece","Keanu Reeves aparece","Un discurso pasa de 5 minutos sin que lo corten","Seguridad saca a alguien del escenario","Se escapa una grosería sin censura","Anuncian un Metal Gear nuevo (no remake)","Anuncian remake de Chrono Trigger","Anuncian un Titanfall nuevo","Anuncian un Pokémon nuevo en la gala","Un ganador sube cargando a su bebé","Anuncian un Star Fox nuevo","Un trailer se repite por error","Empate en una categoría","Kojima y Geoff se abrazan en el escenario",
+"Anuncian GTA VI para PC","The Witcher 4 con fecha exacta","Anuncian remake de Final Fantasy IX","Anuncian Dino Crisis","Anuncian Skies of Arcadia","Anuncian un Mario 3D nuevo","Valve anuncia algo que no es Dota","Un juego móvil gana fuera de la categoría móvil","Un indie gana Mejor dirección","Jack Black aparece","Alguien le tira a los Oscar en el escenario","Un desconocido agarra el micrófono","Anuncian un Mass Effect nuevo con gameplay","Aparecen muppets o marionetas","Phantom Blade Zero gana GOTY","Geoff se cambia de ropa a media gala","Anuncian Devil May Cry 6","Suena \"Bury the Light\" en vivo","Dante sale en un trailer de otro juego"];
+const FREE="Geoff Keighley sube al escenario";
+const POOL={e:EVENTS,h:HARD};
+const CATS=[
+{id:"goty",n:"Juego del año",p:10,o:["007 First Light","Control Resonant","Grand Theft Auto VI","Phantom Blade Zero","Resident Evil Requiem","Zelda: Ocarina of Time"]},
+{id:"dir",n:"Mejor dirección",o:["Control Resonant","Grand Theft Auto VI","Phantom Blade Zero","Pragmata","Resident Evil Requiem"]},
+{id:"nar",n:"Mejor narrativa",o:["007 First Light","Control Resonant","Grand Theft Auto VI","Resident Evil Requiem","The Blood of Dawnwalker"]},
+{id:"art",n:"Mejor dirección de arte",o:["Control Resonant","Grand Theft Auto VI","Mouse: P.I. for Hire","Phantom Blade Zero","Zelda: Ocarina of Time"]},
+{id:"mus",n:"Mejor banda sonora",o:["Ace Combat 8: Wings of Theve","Grand Theft Auto VI","Mixtape","Phantom Blade Zero","Zelda: Ocarina of Time"]},
+{id:"aud",n:"Mejor diseño de audio",o:["Ace Combat 8: Wings of Theve","Control Resonant","Grand Theft Auto VI","Resident Evil Requiem","Star Wars: Galactic Racer"]},
+{id:"perf",n:"Mejor actuación",o:["Angela Sant'Albano","Liam McIntyre","Manni L. Perez","Patrick Gibson","Rahul Kohli"]},
+{id:"aa",n:"Mejor acción/aventura",o:["007 First Light","Control Resonant","Grand Theft Auto VI","Pragmata","Resident Evil Requiem","Zelda: Ocarina of Time"]},
+{id:"act",n:"Mejor juego de acción",o:["Ace Combat 8: Wings of Theve","Gears of War: E-Day","Onimusha: Way of the Sword","Phantom Blade Zero","Saros"]},
+{id:"rpg",n:"Mejor RPG",o:["Final Fantasy Resonance","Fire Emblem: Fortune's Weave","Monster Hunter Stories 3","The Blood of Dawnwalker","Trails in the Sky 2nd Chapter"]},
+{id:"fight",n:"Mejor juego de pelea",o:["2XKO","Avatar Legends: The Fighting Game","Invincible VS","Marvel Tokon: Fighting Souls","My Hero Academia: All's Justice"]},
+{id:"fam",n:"Mejor juego familiar",o:["Big Walk","Lego Batman: Legacy of the Dark Knight","Nintendo Switch Sports Resort","Pokémon Pokopia","Yoshi and the Mysterious Book"]},
+{id:"sim",n:"Mejor simulación/estrategia",o:["Mewgenics","Planet Zoo 2","Pokémon Pokopia","Slay the Spire II","Star Wars: Zero Company"]},
+{id:"race",n:"Mejor deportes/carreras",o:["EA Sports FC 27","Forza Horizon 6","Nintendo Switch Sports Resort","Screamer","Star Wars: Galactic Racer"]},
+{id:"multi",n:"Mejor multijugador",o:["Big Walk","Call of Duty: Modern Warfare 4","Gears of War: E-Day","Marathon","Meccha Chameleon","Orbitals"]},
+{id:"indie",n:"Mejor juego independiente",o:["Big Walk","Cairn","Denshattack","Mewgenics","Mina the Hollower"]},
+{id:"debut",n:"Mejor debut indie",o:["Dressmaker","Esoteric Ebb","Orbitals","Replaced","Silver Pines"]},
+{id:"imp",n:"Juegos con impacto",o:["Big Walk","Cairn","Forever Ago","Life is Strange: Reunion","Lily's World XD","Mixtape"]},
+{id:"ong",n:"Mejor juego en curso",o:["Arc Raiders","Final Fantasy XIV Online","Fortnite","No Man's Sky","The Witcher 3: Wild Hunt"]},
+{id:"comm",n:"Mejor apoyo a la comunidad",o:["Crimson Desert","Helldivers 2","No Man's Sky","The Witcher 3: Wild Hunt","Warframe"]},
+{id:"mob",n:"Mejor juego móvil",o:["Arknights: Endfield","Monster Hunter Outlanders","Neverness to Everness","Pokémon Champions","Where Winds Meet"]},
+{id:"vr",n:"Mejor juego VR/AR",o:["Forefront","Into the Radius 2","Little Nightmares VR: Altered Echoes","TMNT: Empire City","Thief VR: Legacy of Shadow"]},
+{id:"acc",n:"Innovación en accesibilidad",o:["Assassin's Creed Black Flag Resynced","Forza Horizon 6","Gears of War: E-Day","Marvel's Wolverine","Rhythm Heaven Groove"]},
+{id:"adap",n:"Mejor adaptación",o:["Cyberpunk: Edgerunners 2","Fallout (temporada 2)","Mortal Kombat II","Resident Evil (película)","The Super Mario Galaxy Movie"]},
+{id:"ant",n:"Juego más esperado",o:["Fable","Final Fantasy VII Revelation","God of War Laufey","Resident Evil Veronica","The Witcher 4"]},
+{id:"cc",n:"Creador de contenido del año",o:["CDAWG","Cellbit","IShowSpeed","LilSimsie","ohnePixel"]},
+{id:"ugc",n:"Mejor creación de usuarios",o:["A Dream of Silence (Baldur's Gate 3)","Create Aeronautics (Minecraft)","NoPixel V (GTA Online)","Star Wars Droid Tycoon (Fortnite)","TTK Testing (Roblox)"]},
+{id:"esg",n:"Mejor juego de esports",o:["Counter-Strike 2","Dota 2","League of Legends","Mobile Legends: Bang Bang","Valorant"]},
+{id:"esa",n:"Mejor atleta de esports",o:["Chovy (Gen.G)","Donk (Team Spirit)","Erde (LOUD)","Yatoro (Team Spirit)","ZywOo (Team Vitality)"]},
+{id:"est",n:"Mejor equipo de esports",o:["Gen.G (LoL)","LOUD (Valorant)","Team Falcons (CS2)","Team Falcons (Rocket League)","Team Spirit (Dota 2)","Team Vitality (CS2)"]}];
+const OM=[
+{id:"dur",q:"Duración de la gala (sin preshow)",l:"3 h 15 min"},
+{id:"gta",q:"Premios que gana GTA VI",l:"3.5"},
+{id:"nin",q:"Premios para juegos de Nintendo",l:"2.5"},
+{id:"oot",q:"Premios para Zelda: Ocarina of Time",l:"1.5"},
+{id:"ctr",q:"Premios para Control Resonant",l:"1.5"},
+{id:"cut",q:"Discursos cortados por la música",l:"2.5"},
+{id:"shd",q:"Shadow drops (\"disponible hoy\")",l:"1.5"},
+{id:"y27",q:"Trailers que dicen 2027",l:"6.5"},
+{id:"wp",q:"Veces que Geoff dice \"world premiere\"",l:"15.5"},
+{id:"cel",q:"Celebridades de Hollywood en el escenario",l:"3.5"},
+{id:"kj",q:"Veces que sale Kojima en pantalla",l:"1.5"},
+{id:"tech",q:"Fallas técnicas visibles en la transmisión",l:"0.5"}];
+const SHOW=new Date(Date.UTC(2026,11,11,0,30));
+const GOLD_PTS=25,OM_PTS=4;
+const LINES=[];for(let i=0;i<5;i++){LINES.push([0,1,2,3,4].map(j=>i*5+j));LINES.push([0,1,2,3,4].map(j=>j*5+i))}LINES.push([0,6,12,18,24],[4,8,12,16,20]);
+const MODES={normal:"Normal",extremo:"Extremo",propio:"Armado"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const txt=id=>typeof id!=="string"?"":id==="free"?FREE:(POOL[id[0]]||[])[+id.slice(1)];
+const allIds=p=>(p==="h"?[]:EVENTS.map((_,i)=>"e"+i)).concat(p==="e"?[]:HARD.map((_,i)=>"h"+i));
+const started=()=>Date.now()>=SHOW.getTime();
+
+function rng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}let a=h>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(arr,r){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function cardOf(p){
+  if(p.modo==="propio"&&Array.isArray(p.carton)&&p.carton.length===25&&p.carton.every(id=>txt(id)))return p.carton;
+  if(p.modo==="extremo")return shuffle(allIds("h"),rng(p.semilla||"x")).slice(0,25);
+  const c=shuffle(allIds("e"),rng(p.semilla||"x")).slice(0,24);c.splice(12,0,"free");return c;
+}
+const newSeed=()=>Math.random().toString(36).slice(2,10);
+
+let db=null,uid=null,shared=false;
+let me={apodo:"",semilla:newSeed(),modo:"normal",carton:null,dorada:null,q:{},om:{}};
+try{Object.assign(me,JSON.parse(ls.get("goty.me")||"{}"))}catch(e){}
+if(!me.q||typeof me.q!=="object")me.q={};if(!me.om||typeof me.om!=="object")me.om={};
+const saveMeLocal=()=>ls.set("goty.me",JSON.stringify(me));saveMeLocal();
+let marked={},winners={},omres={};
+try{marked=JSON.parse(ls.get("goty.marks")||"{}");winners=JSON.parse(ls.get("goty.win")||"{}");omres=JSON.parse(ls.get("goty.omres")||"{}")}catch(e){}
+let players={};
+let cel=+(ls.get("goty.cel")||0);
+let hosting=ls.get("goty.host")==="1";
+let fFilter="all",bFilter="all",pick=[],tab="bingo";
+
+const isOn=id=>id==="free"||!!(marked[id]&&marked[id].on);
+function score(p){
+  const c=cardOf(p);let n=0,bp=0;
+  c.forEach(id=>{if(id!=="free"&&isOn(id)){n++;bp+=id[0]==="h"?3:1}});
+  let lines=0,at=Infinity;const win=new Set();
+  for(const L of LINES){if(L.every(k=>isOn(c[k]))){lines++;L.forEach(k=>win.add(k));const t=Math.max(...L.map(k=>c[k]==="free"?0:(marked[c[k]].t||0)));if(t<at)at=t}}
+  const full=c.every(isOn);
+  bp+=lines*5+(full?20:0);
+  const goldHit=!!(p.dorada&&p.dorada[0]==="h"&&isOn(p.dorada));
+  let qp=0,qok=0,qdone=0;const qq=p.q||{};
+  CATS.forEach(k=>{const w=winners[k.id];if(w&&typeof w.idx==="number"){if(qq[k.id]!=null)qdone++;if(qq[k.id]===w.idx){qok++;qp+=k.p||3}}});
+  let op=0,ook=0;const oo=p.om||{};
+  OM.forEach(o=>{const r=omres[o.id];if(r&&r.res&&oo[o.id]===r.res){ook++;op+=OM_PTS}});
+  const gp=goldHit?GOLD_PTS:0;
+  return{c,n,cells:c.filter(id=>id!=="free").length,bp,lines,at,win,full,goldHit,gp,qp,qok,qdone,op,ook,pts:bp+gp+qp+op};
+}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),3200)}
+const sureHtml=new WeakMap();
+function sure(btn,fn){const back=()=>{btn.innerHTML=sureHtml.get(btn);sureHtml.delete(btn)};if(sureHtml.has(btn)){back();fn();return}sureHtml.set(btn,btn.innerHTML);btn.textContent="¿Seguro? Toca otra vez";setTimeout(()=>{if(sureHtml.has(btn))back()},4000)}
+
+function render(){
+  const s=score(me);
+  $("who").textContent=me.apodo||"invitado";
+  $("modeName").textContent=MODES[me.modo]||"Normal";
+  $("card").classList.toggle("x",me.modo==="extremo");
+  document.querySelectorAll("[data-mode]").forEach(b=>{if(!sureHtml.has(b)){b.classList.toggle("sel",b.dataset.mode===me.modo);b.setAttribute("aria-pressed",b.dataset.mode===me.modo)}});
+  $("mine").textContent=`${s.n}/${s.cells} · ${s.bp} pts`+(s.lines?` · ${s.lines} ${s.lines>1?"líneas":"línea"}`:"");
+  $("grid").innerHTML=s.c.map((id,k)=>{const cls="cell"+(id==="free"?" free":"")+(id[0]==="h"?" hard":"")+(isOn(id)&&id!=="free"?" on":"")+(s.win.has(k)?" win":"");return `<button class="${cls}" style="--k:var(--c${k%5})" data-id="${id}" aria-pressed="${isOn(id)}"><span>${esc(txt(id))}</span></button>`}).join("");
+  $("reroll").disabled=me.modo==="propio";
+  renderGold(s);renderEvents();renderFeed();renderBoard();renderQ();renderOM();
+  const lvl=s.full?2:s.lines?1:0;
+  if(lvl>cel){$("bingT").textContent=lvl===2?"¡APAGÓN!":"¡BINGO!";$("bingMsg").textContent=lvl===2?"Llenaste el cartón completo. +20 puntos.":"Completaste una línea. ¡Grítalo en el chat!";$("bing").classList.add("on")}
+  if(lvl!==cel){cel=lvl;ls.set("goty.cel",String(cel))}
+  if(s.goldHit&&ls.get("goty.goldcel")!==me.dorada){ls.set("goty.goldcel",me.dorada);$("bingT").textContent="¡DORADA!";$("bingMsg").textContent=`Pasó "${txt(me.dorada)}". +${GOLD_PTS} puntos.`;$("bing").classList.add("on")}
+}
+function renderGold(s){
+  const sel=$("goldSel");
+  if(!sel.options.length)sel.innerHTML=`<option value="">Elige un evento extremo…</option>`+HARD.map((t,i)=>`<option value="h${i}">${esc(t)}</option>`).join("");
+  if(document.activeElement!==sel)sel.value=me.dorada||"";
+  const lock=started();
+  sel.disabled=lock;$("goldSave").disabled=lock;
+  const p=$("goldPick");p.classList.toggle("hit",s.goldHit);
+  p.textContent=me.dorada?(s.goldHit?`★ ¡Pasó! ${txt(me.dorada)} · +${GOLD_PTS}`:`Tu apuesta: ${txt(me.dorada)}`):(lock?"No apostaste a tiempo.":"Todavía no eliges.");
+}
+function renderEvents(){
+  const q=$("q").value.trim().toLowerCase();const inCard=new Set(cardOf(me));
+  const ids=fFilter==="mine"?[...inCard].filter(id=>id!=="free"):allIds(fFilter);
+  $("evs").innerHTML=ids.filter(id=>!q||txt(id).toLowerCase().includes(q)).map(id=>`<li class="${isOn(id)?"on":""} ${id[0]}"><button data-id="${id}" aria-pressed="${isOn(id)}"><span class="dot"></span><span class="tx">${esc(txt(id))}${id[0]==="h"?' <span class="hot">· extremo</span>':""}</span><span class="in">${inCard.has(id)?"en tu cartón":id===me.dorada?"tu dorada":""}</span></button></li>`).join("")||`<li class="empty">Sin resultados.</li>`;
+}
+function renderFeed(){
+  const items=[];
+  Object.entries(marked).forEach(([id,m])=>{if(m&&m.on&&txt(id))items.push({t:m.t||0,h:`<b>${esc(txt(id))}</b> — ${esc(m.por||"alguien")}`})});
+  Object.entries(winners).forEach(([cid,w])=>{const k=CATS.find(c=>c.id===cid);if(k&&w&&typeof w.idx==="number"&&k.o[w.idx])items.push({t:w.t||0,h:`<b>${esc(k.n)}: ${esc(k.o[w.idx])}</b> — anunciado`})});
+  items.sort((a,b)=>b.t-a.t);
+  $("feed").innerHTML=items.length?items.slice(0,7).map(i=>`<li>${i.h}, ${new Date(i.t).toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"})}</li>`).join(""):"<li>Nada marcado todavía.</li>";
+}
+function renderBoard(){
+  const all=Object.entries(players).filter(([,p])=>p&&p.apodo&&p.semilla);
+  if(!shared&&me.apodo)all.push(["local",me]);
+  if(!all.length){$("board").innerHTML=`<li class="empty">Aún no hay jugadores.</li>`;return}
+  const rows=all.map(([id,p])=>({id,p,s:score(p)})).sort((a,b)=>(b.s.pts-a.s.pts)||(a.s.at-b.s.at));
+  const firstB=rows.filter(r=>r.s.lines).sort((a,b)=>a.s.at-b.s.at)[0];
+  $("board").innerHTML=rows.map((r,i)=>{const s=r.s;let tag="";if(s.full)tag=`<span class="tag full">APAGÓN</span>`;else if(s.lines)tag=`<span class="tag">${r===firstB?"1er BINGO":"BINGO"}</span>`;
+    const br=[`Bingo ${s.bp}`,`Quiniela ${s.qp}`,`Más/menos ${s.op}`];if(s.goldHit)br.push(`★ ${esc(txt(r.p.dorada))} +${GOLD_PTS}`);else br.push(r.p.dorada?"Dorada secreta":"Sin dorada");
+    return `<li class="${r.id===uid||r.id==="local"?"me":""}"><span class="pos">${i+1}</span><span class="nm">${esc(r.p.apodo)}<span class="md">${esc(MODES[r.p.modo]||"Normal")}</span>${tag}</span><span class="sc">${s.pts}</span><span class="br">${br.join(" · ")}</span></li>`}).join("");
+}
+function votesFor(key,field){const c={};Object.values(players).forEach(p=>{const v=p&&p[field]&&p[field][key];if(v!=null)c[v]=(c[v]||0)+1});return c}
+function renderQ(){
+  const s=score(me);const picked=CATS.filter(k=>me.q[k.id]!=null).length;const done=CATS.filter(k=>winners[k.id]&&typeof winners[k.id].idx==="number").length;
+  $("qsum").innerHTML=`Votaste <b>${picked}/${CATS.length}</b> · anunciadas <b>${done}</b> · aciertos <b>${s.qok}</b> (${s.qp} pts)`;
+  $("qlist").innerHTML=CATS.map(k=>{const w=winners[k.id];const wi=w&&typeof w.idx==="number"?w.idx:null;const mine=me.q[k.id];const show=wi!=null||hosting;const v=show?votesFor(k.id,"q"):{};
+    const opts=k.o.map((o,i)=>{const cls=(i===mine?"me ":"")+(i===wi?"w ":"")+(wi!=null&&i===mine&&i!==wi?"miss":"");const nv=v[i]?`<span class="v">${v[i]} ${v[i]>1?"votos":"voto"}</span>`:"";return `<button data-q="${k.id}" data-i="${i}" class="${cls}" ${wi!=null&&!hosting?"disabled":""}>${esc(o)}${nv}</button>`}).join("");
+    const res=wi!=null?`<div class="qres">${mine===wi?`<b class="goldt">¡Le atinaste!</b> +${k.p||3}`:mine!=null?"Fallaste esta.":"No votaste."} Ganó <b>${esc(k.o[wi])}</b>.</div>`:"";
+    return `<div class="qc ${wi!=null?"done":""}"><h3>${esc(k.n)}<small>${k.p||3} pts</small></h3><div class="opts">${opts}</div>${res}</div>`}).join("");
+}
+function renderOM(){
+  const s=score(me);const lock=started();const picked=OM.filter(o=>me.om[o.id]).length;
+  $("osum").innerHTML=`Apostaste <b>${picked}/${OM.length}</b> · aciertos <b>${s.ook}</b> (${s.op} pts)`+(lock?" · <b>cerrado</b>":"");
+  $("olist").innerHTML=OM.map(o=>{const r=omres[o.id]&&omres[o.id].res;const mine=me.om[o.id];const v=votesFor(o.id,"om");
+    const b=(val,lab)=>{const cls=(mine===val?"me ":"")+(r===val?"w ":"")+(r&&mine===val&&r!==val?"miss":"");const dis=hosting?"":(lock||r)?"disabled":"";return `<button data-o="${o.id}" data-v="${val}" class="${cls}" ${dis}>${hosting?(r===val?"✓ Fue ":"Fue ")+lab.toLowerCase():lab}${v[val]?`<span class="v">${v[val]}</span>`:""}</button>`};
+    const res=r?`<div class="qres">${mine===r?`<b class="goldt">¡Acertaste!</b> +${OM_PTS}`:mine?"Fallaste.":"No apostaste."} Fue <b>${r==="mas"?"más":"menos"}</b> de ${esc(o.l)}.</div>`:"";
+    return `<div class="qc ${r?"done":""}"><h3>${esc(o.q)}<small>línea ${esc(o.l)}</small></h3><div class="opts">${b("mas","Más")}${b("menos","Menos")}</div>${res}</div>`}).join("");
+}
+
+function renderBuild(){
+  $("bcount").textContent=pick.length+" / 24";$("bsave").disabled=pick.length!==24;
+  const q=$("bq").value.trim().toLowerCase();
+  $("picks").innerHTML=allIds(bFilter).filter(id=>!q||txt(id).toLowerCase().includes(q)).map(id=>{const i=pick.indexOf(id);return `<li><button data-pick="${id}" class="${i>=0?"sel":""} ${id[0]}" aria-pressed="${i>=0}"><span class="n">${i>=0?i+1:""}</span><span>${esc(txt(id))}</span></button></li>`}).join("")||`<li class="empty">Sin resultados.</li>`;
+  document.querySelectorAll("[data-bf]").forEach(b=>b.classList.toggle("sel",b.dataset.bf===bFilter));
+}
+function openBuild(){pick=me.modo==="propio"&&me.carton?me.carton.filter(id=>id!=="free"):[];$("play").style.display="none";$("build").classList.add("on");renderBuild();$("build").scrollIntoView({block:"start"})}
+function closeBuild(){$("build").classList.remove("on");$("play").style.display=""}
+
+function needName(){if(me.apodo&&(!shared||uid))return false;$("join").classList.add("on");$("apodo").focus();toast("Primero entra con tu apodo y PIN.");return true}
+async function put(col,id,val,undo){
+  if(!shared){ls.set("goty.marks",JSON.stringify(marked));ls.set("goty.win",JSON.stringify(winners));ls.set("goty.omres",JSON.stringify(omres));return}
+  try{await db.collection(col).doc(id).set(val)}catch(e){undo();render();toast("No se pudo guardar. Revisa tu conexión.")}
+}
+async function toggle(id){
+  if(id==="free"||needName())return;
+  const next={on:!isOn(id),por:me.apodo,t:Date.now()};const prev=marked[id];marked[id]=next;render();
+  put("eventos",id,next,()=>{marked[id]=prev});
+}
+let saving=Promise.resolve();
+function savePlayer(){
+  saveMeLocal();
+  if(!(shared&&uid&&me.apodo))return Promise.resolve();
+  saving=saving.then(async()=>{const d={apodo:me.apodo,semilla:me.semilla,modo:me.modo,q:me.q,om:me.om,pin:me.pin||null,t:Date.now()};if(me.carton)d.carton=me.carton;if(me.dorada)d.dorada=me.dorada;try{await db.collection("jugadores").doc(uid).set(d)}catch(e){toast("No se pudo guardar en el marcador compartido.")}});
+  return saving;
+}
+async function setMode(m){
+  if(m==="propio"){openBuild();return}
+  if(m===me.modo)return;
+  me.modo=m;me.semilla=newSeed();await savePlayer();render();toast(m==="extremo"?"Modo extremo: suerte, la vas a necesitar.":"Cartón normal listo.");
+}
+function qClick(cid,i){
+  const w=winners[cid];const wi=w&&typeof w.idx==="number"?w.idx:null;
+  if(hosting){const prev=winners[cid];const next=wi===i?{idx:null,por:me.apodo,t:Date.now()}:{idx:i,por:me.apodo,t:Date.now()};winners[cid]=next;render();put("ganadores",cid,next,()=>{winners[cid]=prev});return}
+  if(needName()||wi!=null)return;
+  if(me.q[cid]===i)delete me.q[cid];else me.q[cid]=i;render();savePlayer();
+}
+function oClick(oid,v){
+  if(hosting){const prev=omres[oid];const next={res:prev&&prev.res===v?null:v,por:me.apodo,t:Date.now()};omres[oid]=next;render();put("omres",oid,next,()=>{omres[oid]=prev});return}
+  if(needName()||started()||(omres[oid]&&omres[oid].res))return;
+  if(me.om[oid]===v)delete me.om[oid];else me.om[oid]=v;render();savePlayer();
+}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.id)toggle(t.dataset.id);
+  else if(t.dataset.q)qClick(t.dataset.q,+t.dataset.i);
+  else if(t.dataset.o)oClick(t.dataset.o,t.dataset.v);
+  else if(t.dataset.mode){const m=t.dataset.mode;if(m!=="propio"&&m!==me.modo&&score(me).n>0)sure(t,()=>setMode(m));else setMode(m)}
+  else if(t.dataset.f){fFilter=t.dataset.f;document.querySelectorAll("[data-f]").forEach(b=>b.classList.toggle("sel",b===t));renderEvents()}
+  else if(t.dataset.bf){bFilter=t.dataset.bf;renderBuild()}
+  else if(t.dataset.pick){const id=t.dataset.pick,i=pick.indexOf(id);if(i>=0)pick.splice(i,1);else if(pick.length<24)pick.push(id);else toast("Ya tienes 24. Quita una para cambiarla.");renderBuild()}
+});
+$("q").addEventListener("input",renderEvents);
+$("bq").addEventListener("input",renderBuild);
+$("bingOk").addEventListener("click",()=>$("bing").classList.remove("on"));
+$("openBuild").addEventListener("click",openBuild);
+$("bcancel").addEventListener("click",closeBuild);
+$("bclear").addEventListener("click",()=>{pick=[];renderBuild()});
+$("bfill").addEventListener("click",()=>{const pool=shuffle(allIds(bFilter==="h"?"h":"e").filter(id=>!pick.includes(id)),Math.random);while(pick.length<24&&pool.length)pick.push(pool.pop());renderBuild()});
+$("bsave").addEventListener("click",async()=>{if(pick.length!==24)return;me.modo="propio";me.carton=pick.slice(0,12).concat(["free"],pick.slice(12));await savePlayer();closeBuild();render();toast("Tu cartón armado ya está en juego.")});
+$("reroll").addEventListener("click",()=>{const b=$("reroll");const go=async()=>{me.semilla=newSeed();await savePlayer();render();toast("Cartón nuevo listo.")};if(score(me).n>0)sure(b,go);else go()});
+$("goldSave").addEventListener("click",async()=>{if(needName()||started())return;const v=$("goldSel").value;if(!v){toast("Elige un evento extremo primero.");return}me.dorada=v;await savePlayer();render();toast("Casilla dorada apostada. Que no se te escape.")});
+$("host").addEventListener("click",()=>{hosting=!hosting;ls.set("goty.host",hosting?"1":"0");applyHost();render()});
+function applyHost(){document.body.classList.toggle("hosting",hosting);$("host").classList.toggle("on",hosting);$("host").setAttribute("aria-pressed",hosting);$("host").textContent="Modo anfitrión: "+(hosting?"encendido":"apagado")}
+$("joinForm").addEventListener("submit",e=>{e.preventDefault();login($("apodo").value.trim().slice(0,20),$("pin").value.trim())});
+function route(){const h=location.hash.slice(1)||ls.get("goty.tab")||"";tab=["bingo","quiniela","masomenos"].includes(h)?h:"bingo";ls.set("goty.tab",tab);document.querySelectorAll(".tab").forEach(s=>s.classList.toggle("on",s.id==="tab-"+tab));document.querySelectorAll("[data-tab]").forEach(a=>a.classList.toggle("sel",a.dataset.tab===tab));$("evPanel").style.display=tab==="bingo"?"":"none"}
+window.addEventListener("hashchange",route);
+
+{const local=SHOW.toLocaleString("es-MX",{weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});$("when").innerHTML="The Game Awards · <b>"+esc(local)+"</b> (tu hora)"}
+if(!me.apodo)$("join").classList.add("on");
+route();applyHost();render();
+
+function wrapLines(ctx,text,maxW){const words=text.split(" ");const lines=[];let cur="";for(const w of words){const t=cur?cur+" "+w:w;if(ctx.measureText(t).width>maxW&&cur){lines.push(cur);cur=w}else cur=t}if(cur)lines.push(cur);return lines}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+async function drawCard(){
+  try{await document.fonts.ready}catch(e){}
+  const W=1200,H=1560,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+  const s=score(me),extreme=me.modo==="extremo";
+  const g=c.createRadialGradient(W/2,-200,100,W/2,200,1400);g.addColorStop(0,"#2c2678");g.addColorStop(1,"#15123a");c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.fillStyle="#f3f1ff";c.font='72px Bungee,Impact,sans-serif';c.textBaseline="alphabetic";c.fillText("Bingo de los ",70,130);const tw=c.measureText("Bingo de los ").width;c.fillStyle="#ffd23f";c.fillText("GOTY",70+tw,130);
+  c.fillStyle="#a9a3d9";c.font='700 30px "Atkinson Hyperlegible",sans-serif';c.fillText("The Game Awards 2026",70,180);
+  const cx=60,cy=220,cw=W-120,ch=1220;
+  c.fillStyle=extreme?"#ff7a1a":"#ffffff33";rr(c,cx-8,cy-8,cw+16,ch+16,30);c.fill();
+  c.fillStyle="#ffffff";rr(c,cx,cy,cw,ch,24);c.fill();
+  c.fillStyle="#6a66a0";c.font='28px "Atkinson Hyperlegible",sans-serif';c.fillText("Cartón de ",cx+30,cy+58);const w1=c.measureText("Cartón de ").width;c.fillStyle="#1a1640";c.font='700 28px "Atkinson Hyperlegible",sans-serif';const nm=me.apodo||"invitado";c.fillText(nm,cx+30+w1,cy+58);const w2=c.measureText(nm).width;c.fillStyle="#6a66a0";c.font='28px "Atkinson Hyperlegible",sans-serif';c.fillText(" · "+(MODES[me.modo]||"Normal"),cx+30+w1+w2,cy+58);
+  c.textAlign="right";c.fillText(`${s.n}/${s.cells} · ${s.bp} pts`+(s.lines?` · ${s.lines} ${s.lines>1?"líneas":"línea"}`:""),cx+cw-30,cy+58);c.textAlign="center";
+  const gap=12,pad=30,cell=(cw-pad*2-gap*4)/5,gx=cx+pad,gy=cy+175;
+  const COLS=["#ff4f7b","#ffb21e","#20c997","#3aa0ff","#a77bff"];c.font='48px Bungee,Impact,sans-serif';["G","O","T","Y","★"].forEach((L,i)=>{const x=gx+i*(cell+gap);c.fillStyle=extreme?"#ff7a1a":COLS[i];rr(c,x,gy-92,cell,72,14);c.fill();c.fillStyle="#fff";c.fillText(L,x+cell/2,gy-38)});
+  s.c.forEach((id,k)=>{const x=gx+(k%5)*(cell+gap),y=gy+Math.floor(k/5)*(cell+gap);const on=isOn(id)&&id!=="free",free=id==="free";
+    c.fillStyle=free?"#1a1640":"#fff";rr(c,x,y,cell,cell,16);c.fill();
+    if(id[0]==="h"){c.save();rr(c,x,y,cell,cell,16);c.clip();c.fillStyle="#ff7a1a";c.beginPath();c.moveTo(x+cell-34,y);c.lineTo(x+cell,y);c.lineTo(x+cell,y+34);c.closePath();c.fill();c.restore()}
+    c.lineWidth=s.win.has(k)?7:3;c.strokeStyle=s.win.has(k)?"#ffd23f":on?COLS[k%5]:free?"#1a1640":"#e6e3fa";rr(c,x,y,cell,cell,16);c.stroke();
+    if(on){const r=cell*.4,gr=c.createRadialGradient(x+cell*.4,y+cell*.38,4,x+cell/2,y+cell/2,r);const kc=COLS[k%5];gr.addColorStop(0,kc+"88");gr.addColorStop(.6,kc);gr.addColorStop(1,kc);c.globalAlpha=.7;c.fillStyle=gr;c.beginPath();c.arc(x+cell/2,y+cell/2,r,0,Math.PI*2);c.fill();c.globalAlpha=1}
+    let fs=24,lines;do{c.font=`${free||on?"700":"400"} ${fs}px "Atkinson Hyperlegible",sans-serif`;lines=wrapLines(c,txt(id),cell-40);fs--}while((lines.length*fs*1.2>cell-30||lines.some(l=>c.measureText(l).width>cell-28))&&fs>13);
+    c.fillStyle=free?"#ffd23f":"#1a1640";const lh=(fs+1)*1.18,top=y+cell/2-(lines.length-1)*lh/2+(fs+1)*.35;lines.forEach((l,i)=>c.fillText(l,x+cell/2,top+i*lh))});
+  c.textAlign="left";c.fillStyle="#a9a3d9";c.font='26px "Atkinson Hyperlegible",sans-serif';
+  const foot=[`Total ${s.pts} pts`,`Bingo ${s.bp}`,`Quiniela ${s.qp}`,`Más/menos ${s.op}`];if(s.goldHit)foot.push(`Dorada +${GOLD_PTS}`);
+  c.fillText(foot.join("  ·  "),70,H-60);c.textAlign="right";c.fillText(new Date().toLocaleString("es-MX",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}),W-70,H-60);
+  return cv;
+}
+const fileBase=()=>"bingo-goty-"+(me.apodo||"carton").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9 _-]/g,"").trim().replace(/\s+/g,"-").toLowerCase();
+function loadJsPDF(){if(window.jspdf)return Promise.resolve();return new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc)})}
+async function saveFile(kind,btn){
+  const label=btn.textContent;btn.disabled=true;btn.textContent="Generando…";
+  try{
+    const cv=await drawCard();let data,name;
+    if(kind==="png"){data=await new Promise(r=>cv.toBlob(r,"image/png"));name=fileBase()+".png"}
+    else{await loadJsPDF();const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:"px",format:[cv.width,cv.height],orientation:"portrait",hotfixes:["px_scaling"]});pdf.addImage(cv.toDataURL("image/jpeg",.92),"JPEG",0,0,cv.width,cv.height);data=pdf.output("blob");name=fileBase()+".pdf"}
+    const url=URL.createObjectURL(data);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast("Cartón guardado.");
+  }catch(e){toast("No se pudo generar el archivo.")}
+  finally{btn.disabled=false;btn.textContent=label}
+}
+$("dlPng").addEventListener("click",e=>saveFile("png",e.currentTarget));
+$("dlPdf").addEventListener("click",e=>saveFile("pdf",e.currentTarget));
+document.querySelectorAll(".dl").forEach(b=>b.hidden=false);
+
+$("share").addEventListener("click",async()=>{const u=location.origin+location.pathname+"?sala="+SALA;try{await navigator.clipboard.writeText(u);toast("Link copiado: compártelo con tus amigos.")}catch(e){toast(u)}});
+function goLocal(msg){if(!shared)$("status").textContent=msg}
+const toMap=snap=>{const m={};snap.docs.forEach(s=>{if(s.exists)m[s.id]=s.data()});return m};
+const SALA=((new URLSearchParams(location.search).get("sala")||(window.GOTY_CONFIG||{}).SALA||"general").toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,40))||"general";
+const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim().replace(/\s+/g," ");
+async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const SES="goty.ses."+SALA;
+let ses=null;try{ses=JSON.parse(ls.get(SES)||"null")}catch(e){}
+function joinErr(m){$("joinErr").textContent=m||""}
+function adopt(p){me.semilla=p.semilla||me.semilla;me.modo=p.modo||"normal";me.carton=p.carton||null;me.dorada=p.dorada||null;me.q=Object.assign({},p.q||{});me.om=Object.assign({},p.om||{});if(p.apodo)me.apodo=p.apodo;saveMeLocal()}
+function freshMe(){me={apodo:"",semilla:newSeed(),modo:"normal",carton:null,dorada:null,q:{},om:{},pin:null};saveMeLocal();cel=0;ls.set("goty.cel","0")}
+async function login(apodo,pin){
+  joinErr("");
+  if(!apodo){joinErr("Escribe tu apodo.");return}
+  if(!/^\d{4}$/.test(pin)){joinErr("El PIN son 4 números.");return}
+  if(!shared){joinErr("Todavía conectando con la sala, intenta en unos segundos.");return}
+  const n=norm(apodo);const id="p_"+(await sha(SALA+"|"+n)).slice(0,24);const ph=await sha(SALA+"|"+n+"|"+pin);
+  const ex=players[id];
+  if(ex&&ex.pin&&ex.pin!==ph){joinErr("Ese apodo ya está en esta sala y el PIN no coincide. Si no eres tú, usa otro apodo.");return}
+  uid=id;ses={uid:id,apodo,pin:ph};ls.set(SES,JSON.stringify(ses));
+  if(ex&&ex.semilla){adopt(ex);me.apodo=ex.apodo||apodo}else{me.apodo=apodo}
+  me.pin=ph;$("join").classList.remove("on");$("pin").value="";$("logout").hidden=false;
+  await savePlayer();render();toast(ex?"Ya volviste, "+me.apodo+". Tu cartón sigue igual.":"Listo, ya estás en la sala.");
+}
+function logout(){ses=null;uid=null;try{localStorage.removeItem(SES)}catch(e){}freshMe();$("logout").hidden=true;$("join").classList.add("on");$("apodo").value="";render();$("apodo").focus()}
+$("logout").addEventListener("click",e=>sure(e.currentTarget,logout));
+function makeDb(sb,sala){
+  const cache={},subs={};
+  const snap=col=>({docs:Object.entries(cache[col]||{}).map(([id,d])=>({id,exists:true,data:()=>d}))});
+  const emit=col=>(subs[col]||[]).forEach(f=>f(snap(col)));
+  sb.channel("estado-"+sala).on("postgres_changes",{event:"*",schema:"public",table:"estado",filter:"sala=eq."+sala},p=>{const r=p.new&&p.new.col?p.new:null;if(!r)return;(cache[r.col]=cache[r.col]||{})[r.id]=r.data;emit(r.col)}).subscribe();
+  return{collection(col){return{
+    doc(id){return{async set(v){(cache[col]=cache[col]||{})[id]=v;const {error}=await sb.from("estado").upsert({sala,col,id,data:v,updated_at:new Date().toISOString()});if(error)throw error}}},
+    onSnapshot(cb,onErr){(subs[col]=subs[col]||[]).push(cb);sb.from("estado").select("id,data").eq("sala",sala).eq("col",col).then(({data,error})=>{if(error){onErr&&onErr(error);return}const m={};(data||[]).forEach(r=>m[r.id]=r.data);cache[col]=Object.assign(m,cache[col]||{});cb(snap(col))})}
+  }}};
+}
+const timer=setTimeout(()=>goLocal("Sin conexión · modo local"),10000);
+(async()=>{
+  const cfg=window.GOTY_CONFIG||{};
+  if(!window.supabase||!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY||/TU_/.test(cfg.SUPABASE_URL)){clearTimeout(timer);goLocal("Modo local · falta configurar Supabase");return}
+  db=makeDb(window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY),SALA);uid=ses&&ses.uid||null;if(!uid){me.apodo="";$("join").classList.add("on")}else $("logout").hidden=false;
+  const got={e:false,p:false};
+  const ready=()=>{if(got.e&&got.p&&!shared){clearTimeout(timer);shared=true;$("status").textContent="En vivo · sala "+SALA;$("status").classList.add("live")}};
+  db.collection("eventos").onSnapshot(snap=>{marked=toMap(snap);got.e=true;ready();render()},()=>{clearTimeout(timer);goLocal("No se pudo conectar · modo local")});
+  db.collection("ganadores").onSnapshot(snap=>{winners=toMap(snap);render()},()=>{});
+  db.collection("omres").onSnapshot(snap=>{omres=toMap(snap);render()},()=>{});
+  db.collection("jugadores").onSnapshot(snap=>{players=toMap(snap);
+    const mine=uid?players[uid]:null;
+    if(mine&&ses&&mine.pin&&mine.pin!==ses.pin){logout();joinErr("Tu sesión ya no es válida: alguien cambió el PIN de ese apodo. Entra de nuevo.")}
+    else if(mine&&mine.semilla){adopt(mine);me.pin=mine.pin||(ses&&ses.pin)||null}
+    const first=!got.p;got.p=true;ready();if(first&&uid&&ses&&!(mine&&mine.semilla)){me.apodo=ses.apodo;me.pin=ses.pin;savePlayer()}render()},()=>{});
+})();
+}
+</script>
+</body>
+</html>
