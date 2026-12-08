@@ -206,13 +206,15 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
 .opts button.me .v{color:#6a66a0}
 .opts button.w{background:var(--gold);color:#15123a;border-color:var(--gold);font-weight:700}
 .opts button.miss{text-decoration:line-through;opacity:.7}
+.qlk{margin-top:10px;min-height:40px;padding:6px 14px;border-radius:10px;border:1px solid var(--hot);background:transparent;color:var(--hot);font-weight:700}.qlk.on{background:var(--hot);color:#15123a}
+.qc.shut{border-color:var(--hot)}
 .qres{font-size:14px;margin-top:8px;color:var(--mut)}.qres b{color:var(--ink)}
 .hostbar{display:none;background:#3d3480;border:1px solid var(--gold);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:15px;margin-bottom:12px}
 body.hosting .hostbar{display:block}
 </style>
 <section class="tab" id="tab-quiniela">
   <div class="qtop"><h2>Quiniela de ganadores</h2><div class="qsum" id="qsum"></div></div>
-  <div class="hostbar">Modo anfitrión: toca un nominado para marcarlo como <b>ganador para todos</b>. Tócalo otra vez para quitarlo (la categoría sigue cerrada para votar). Para votar tú, apaga el modo anfitrión.</div>
+  <div class="hostbar">Modo anfitrión: cuando empiecen a presentar una categoría, dale <b>Cerrar votación</b>; luego toca al nominado que gane para marcarlo como <b>ganador para todos</b>. Tócalo otra vez para quitarlo (la categoría sigue cerrada para votar). Para votar tú, apaga el modo anfitrión.</div>
   <p class="note" style="margin:0 0 12px">Elige quién gana cada categoría. Puedes cambiar tu voto hasta que anuncien al ganador; después la categoría queda cerrada. Aciertos: 3 puntos, Juego del año <b class="goldt">10</b>. Nominados oficiales de The Game Awards 2026.</p>
   <div class="qlist" id="qlist"></div>
 </section>
@@ -431,8 +433,9 @@ function renderQ(){
   $("qlist").innerHTML=CATS.map(k=>{const w=winners[k.id];const wi=w&&typeof w.idx==="number"?w.idx:null;const mine=me.q[k.id];const show=wi!=null||hosting;const v=show?votesFor(k.id,"q"):{};
     const opts=k.o.map((o,i)=>{const cls=(i===mine?"me ":"")+(i===wi?"w ":"")+(wi!=null&&i===mine&&i!==wi?"miss":"");const nv=v[i]?`<span class="v">${v[i]} ${v[i]>1?"votos":"voto"}</span>`:"";return `<button data-q="${k.id}" data-i="${i}" class="${cls}" ${(wi!=null||(w&&w.cerrada))&&!hosting?"disabled":""}>${esc(o)}${nv}</button>`}).join("");
     const res=wi!=null?`<div class="qres">${mine===wi?`<b class="goldt">¡Le atinaste!</b> +${k.p||3}`:mine!=null?"Fallaste esta.":"No votaste."} Ganó <b>${esc(k.o[wi])}</b>.</div>`:"";
-    const res2=wi==null&&w&&w.cerrada?`<div class="qres">Categoría cerrada: se quitó el ganador anunciado y ya no se puede votar.</div>`:"";
-    return `<div class="qc ${wi!=null?"done":""}"><h3>${esc(k.n)}<small>${k.p||3} pts</small></h3><div class="opts">${opts}</div>${res}${res2}</div>`}).join("");
+    const res2=wi==null&&w&&w.cerrada?`<div class="qres"><b>Votación cerrada.</b> ${w.anunciada?"Se quitó el ganador anunciado; ya no se puede votar.":"Ya la están presentando: falta anunciar al ganador."}</div>`:"";
+    const lockB=hosting&&wi==null&&!(w&&w.anunciada)?`<button class="qlk ${w&&w.cerrada?"on":""}" data-qc="${k.id}">${w&&w.cerrada?"Reabrir votación":"Cerrar votación"}</button>`:"";
+    return `<div class="qc ${wi!=null?"done":""} ${wi==null&&w&&w.cerrada?"shut":""}"><h3>${esc(k.n)}<small>${k.p||3} pts</small></h3><div class="opts">${opts}</div>${res}${res2}${lockB}</div>`}).join("");
 }
 function renderOM(){
   const s=score(me);const lock=locked();const picked=OM.filter(o=>me.om[o.id]).length;
@@ -475,9 +478,14 @@ async function setMode(m){
   if(m===me.modo)return;
   me.modo=m;me.semilla=newSeed();await savePlayer();render();toast(m==="extremo"?"Modo extremo: suerte, la vas a necesitar.":"Cartón normal listo.");
 }
+function qLock(cid){
+  if(!hosting)return;const w=winners[cid];if(w&&(w.anunciada||typeof w.idx==="number"))return;
+  const prev=w;const next={idx:null,cerrada:!(w&&w.cerrada),por:me.apodo,t:Date.now()};winners[cid]=next;render();
+  toast(next.cerrada?"Votación cerrada.":"Votación reabierta.");put("ganadores",cid,next,()=>{winners[cid]=prev});
+}
 function qClick(cid,i){
   const w=winners[cid];const wi=w&&typeof w.idx==="number"?w.idx:null;
-  if(hosting){const prev=winners[cid];const next=wi===i?{idx:null,cerrada:true,por:me.apodo,t:Date.now()}:{idx:i,cerrada:true,por:me.apodo,t:Date.now()};winners[cid]=next;render();put("ganadores",cid,next,()=>{winners[cid]=prev});return}
+  if(hosting){const prev=winners[cid];const next=wi===i?{idx:null,cerrada:true,anunciada:true,por:me.apodo,t:Date.now()}:{idx:i,cerrada:true,anunciada:true,por:me.apodo,t:Date.now()};winners[cid]=next;render();put("ganadores",cid,next,()=>{winners[cid]=prev});return}
   if(needName())return;if(wi!=null||(w&&w.cerrada)){toast("Esa categoría ya se cerró.");return}
   if(me.q[cid]===i)delete me.q[cid];else me.q[cid]=i;render();savePlayer();
 }
@@ -491,6 +499,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
   if(t.dataset.id)toggle(t.dataset.id);
   else if(t.dataset.q)qClick(t.dataset.q,+t.dataset.i);
+  else if(t.dataset.qc)qLock(t.dataset.qc);
   else if(t.dataset.o)oClick(t.dataset.o,t.dataset.v);
   else if(t.dataset.mode){const m=t.dataset.mode;if(m!=="propio"&&m!==me.modo&&score(me).n>0)sure(t,()=>setMode(m));else setMode(m)}
   else if(t.dataset.f){fFilter=t.dataset.f;document.querySelectorAll("[data-f]").forEach(b=>b.classList.toggle("sel",b===t));renderEvents()}
