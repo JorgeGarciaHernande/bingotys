@@ -23,9 +23,11 @@ create policy "goty insertar" on public.estado
   for insert to anon
   with check (
     char_length(sala) between 1 and 40
-    and col in ('eventos', 'jugadores', 'ganadores', 'omres')
     and char_length(id) <= 64
-    and pg_column_size(data) < 4000
+    and (
+      (col in ('eventos', 'jugadores', 'ganadores', 'omres') and pg_column_size(data) < 4000)
+      or (col = 'fotos' and pg_column_size(data) < 24000)
+    )
   );
 
 drop policy if exists "goty actualizar" on public.estado;
@@ -34,9 +36,11 @@ create policy "goty actualizar" on public.estado
   using (true)
   with check (
     char_length(sala) between 1 and 40
-    and col in ('eventos', 'jugadores', 'ganadores', 'omres')
     and char_length(id) <= 64
-    and pg_column_size(data) < 4000
+    and (
+      (col in ('eventos', 'jugadores', 'ganadores', 'omres') and pg_column_size(data) < 4000)
+      or (col = 'fotos' and pg_column_size(data) < 24000)
+    )
   );
 
 -- Tiempo real: que los cambios lleguen al instante a todos.

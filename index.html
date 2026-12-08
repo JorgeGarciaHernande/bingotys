@@ -94,6 +94,24 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
 </section>
 
 <style>
+#prof{display:none;background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:18px}#prof.on{display:block}
+.prow{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-bottom:12px}.prow .av{width:72px;height:72px}
+.avgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;margin:12px 0}
+.avgrid button{padding:6px;border-radius:14px;border:2px solid transparent;background:#ffffff08;color:var(--mut);font-size:13px;display:grid;justify-items:center;gap:4px;min-height:44px}
+.avgrid button .av{width:52px;height:52px}.avgrid button.sel{border-color:var(--gold);color:var(--ink)}
+.pfoot{display:flex;flex-wrap:wrap;gap:8px}.pfoot label.btn{display:inline-flex;align-items:center;cursor:pointer}
+</style>
+<section id="prof" aria-label="Tu avatar">
+  <div class="prow"><span class="av" id="profAv"></span><div><h2 style="font-size:24px">Tu avatar</h2><div style="font-size:15px;color:var(--mut)" id="profTxt">Elige uno de la casa o sube tu foto.</div></div></div>
+  <div class="avgrid" id="avGrid"></div>
+  <div class="pfoot">
+    <label class="btn ghost" id="fotoLbl" hidden>Subir foto<input type="file" id="fotoIn" accept="image/*" hidden></label>
+    <button class="btn ghost" id="fotoRm" hidden>Quitar mi foto</button>
+    <button class="btn" id="profOk">Listo</button>
+  </div>
+</section>
+
+<style>
 .main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);align-items:start}
 @media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
 .tab{display:none}.tab.on{display:block}
@@ -107,7 +125,8 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
 .card{background:var(--paper);color:var(--cink);border-radius:18px;padding:clamp(10px,1.6vw,18px);box-shadow:0 28px 60px -20px #000a,0 0 0 6px #ffffff22}
 .card.x{box-shadow:0 24px 50px -18px #000c,0 0 0 6px var(--hot)}
 .cardtop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;padding:2px 4px 10px;font-size:14px;color:#6a66a0}
-.cardtop b{color:var(--cink)}
+.cardtop b{color:var(--cink)}.cardtop .who{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.avbtn{padding:0;border:2px solid #fff;box-shadow:0 0 0 2px var(--line);cursor:pointer}
+.rmf{border:0;background:none;color:var(--hot);text-decoration:underline;font-size:13px;padding:0;min-height:0}
 .heads,.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,.8vw,8px)}
 .heads{margin-bottom:clamp(6px,1vw,10px)}
 .heads div{font-family:Bungee,sans-serif;text-align:center;font-size:clamp(20px,3vw,32px);line-height:1;color:#fff;background:var(--h);border-radius:12px;padding:10px 0 8px;box-shadow:inset 0 -4px 0 #0002}
@@ -142,7 +161,7 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
     <button data-mode="propio">Armado<small>Tú eliges las 24</small></button>
   </div>
   <div class="card" id="card">
-    <div class="cardtop"><span>Cartón de <b id="who">—</b> · <span id="modeName"></span></span><span id="mine"></span></div>
+    <div class="cardtop"><span class="who"><button class="avbtn av" id="myAv" aria-label="Cambiar avatar" title="Cambiar avatar"></button>Cartón de <b id="who">—</b> · <span id="modeName"></span></span><span id="mine"></span></div>
     <div class="heads"><div>G</div><div>O</div><div>T</div><div>Y</div><div>★</div></div>
     <div class="grid" id="grid"></div>
   </div>
@@ -230,16 +249,17 @@ body.hosting .hostbar{display:block}
 <style>
 aside{display:grid;gap:18px}
 .board{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.board li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:8px 10px;border-radius:10px;background:#ffffff08}
+.av{width:38px;height:38px;border-radius:50%;overflow:hidden;display:inline-grid;flex:none}.av svg,.av img{width:100%;height:100%;display:block;object-fit:cover}
+.board li{display:grid;grid-template-columns:24px 38px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:8px 10px;border-radius:10px;background:#ffffff08}
 .board li.me{outline:1px solid var(--gold)}
 .board .pos{font-family:Bungee,sans-serif;color:var(--gold)}
 .board .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .board .md{font-size:13px;color:var(--mut);font-weight:400;margin-left:6px}
 .board .sc{font-family:Bungee,sans-serif;font-size:18px;text-align:right;white-space:nowrap}
-.board .br{grid-column:2/4;font-size:13px;color:var(--mut)}
+.board .br{grid-column:3/5;font-size:13px;color:var(--mut)}
 .tag{color:#15123a;background:var(--gold);border-radius:99px;padding:1px 8px;font-weight:700;font-size:13px;margin-left:6px}
 .tag.full{background:var(--hot)}
-.empty{color:var(--mut);font-size:14px}
+.empty{color:var(--mut);font-size:14px}.board li.empty{display:block}
 .feed{list-style:none;margin:0;padding:0;font-size:14px;display:grid;gap:6px}
 .feed li{color:var(--mut)}.feed li b{color:var(--ink);font-weight:600}
 .evs{list-style:none;margin:0;padding:0;max-height:420px;overflow-y:auto;display:grid;gap:2px}
@@ -283,6 +303,34 @@ const HARD=["Anuncian Half-Life 3","Gabe Newell sube al escenario","Anuncian Blo
 "Anuncian GTA VI para PC","The Witcher 4 con fecha exacta","Anuncian remake de Final Fantasy IX","Anuncian Dino Crisis","Anuncian Skies of Arcadia","Anuncian un Mario 3D nuevo","Valve anuncia algo que no es Dota","Un juego móvil gana fuera de la categoría móvil","Un indie gana Mejor dirección","Jack Black aparece","Alguien le tira a los Oscar en el escenario","Un desconocido agarra el micrófono","Anuncian un Mass Effect nuevo con gameplay","Aparecen muppets o marionetas","Phantom Blade Zero gana GOTY","Geoff se cambia de ropa a media gala","Anuncian Devil May Cry 6","Suena \"Bury the Light\" en vivo","Dante sale en un trailer de otro juego"];
 const FREE="Geoff Keighley sube al escenario";
 const POOL={e:EVENTS,h:HARD};
+const AVN=["Control","Joystick","Cartucho","Trofeo","Fantasma","Calavera","Dado","Ficha","Corazón","Moneda","Espada","Escudo","Poción","Estrella","Audífonos","Cohete"];
+const AVC=["#ff4f7b","#ffb21e","#20c997","#3aa0ff","#a77bff","#ff7a1a"];
+const D="#15123a",W="#fff";
+const AVG=[
+`<rect x="12" y="24" width="40" height="20" rx="10" fill="${W}"/><path d="M20 30v8M16 34h8" stroke="${D}" stroke-width="3" stroke-linecap="round"/><circle cx="41" cy="31" r="2.6" fill="${D}"/><circle cx="46" cy="36" r="2.6" fill="${D}"/>`,
+`<rect x="16" y="38" width="32" height="10" rx="3" fill="${W}"/><rect x="30" y="22" width="4" height="18" fill="${W}"/><circle cx="32" cy="20" r="7" fill="${W}"/><circle cx="41" cy="43" r="2.2" fill="${D}"/>`,
+`<path d="M20 14h24v34H20z" fill="${W}"/><rect x="24" y="26" width="16" height="13" rx="2" fill="${D}"/><path d="M24 48v-5M28 48v-5M32 48v-5M36 48v-5M40 48v-5" stroke="${D}" stroke-width="1.6"/><rect x="24" y="18" width="16" height="3" rx="1.5" fill="${D}" opacity=".35"/>`,
+`<path d="M22 16h20v10a10 10 0 0 1-20 0z" fill="${W}"/><path d="M22 19h-5a5 5 0 0 0 5 8M42 19h5a5 5 0 0 1-5 8" fill="none" stroke="${W}" stroke-width="3"/><rect x="30" y="35" width="4" height="7" fill="${W}"/><rect x="23" y="42" width="18" height="5" rx="1.5" fill="${W}"/>`,
+`<path d="M20 47V30a12 12 0 0 1 24 0v17l-4-3-4 3-4-3-4 3-4-3z" fill="${W}"/><circle cx="27" cy="31" r="2.6" fill="${D}"/><circle cx="37" cy="31" r="2.6" fill="${D}"/><ellipse cx="32" cy="38" rx="2.4" ry="3" fill="${D}"/>`,
+`<path d="M20 30a12 12 0 0 1 24 0v6h-4v6H24v-6h-4z" fill="${W}"/><circle cx="27" cy="31" r="3.4" fill="${D}"/><circle cx="37" cy="31" r="3.4" fill="${D}"/><path d="M29 42v-3M32 42v-3M35 42v-3" stroke="${D}" stroke-width="1.8"/>`,
+`<rect x="17" y="17" width="30" height="30" rx="6" fill="${W}"/><g fill="${D}"><circle cx="24.5" cy="24.5" r="2.8"/><circle cx="32" cy="32" r="2.8"/><circle cx="39.5" cy="39.5" r="2.8"/><circle cx="39.5" cy="24.5" r="2.8"/><circle cx="24.5" cy="39.5" r="2.8"/></g>`,
+`<circle cx="32" cy="32" r="16" fill="${W}"/><circle cx="32" cy="32" r="10.5" fill="none" stroke="${D}" stroke-width="2" stroke-dasharray="3.3 3"/><circle cx="32" cy="32" r="4.5" fill="${D}"/>`,
+`<path d="M32 47 17.5 32.5a8.5 8.5 0 0 1 14.5-11 8.5 8.5 0 0 1 14.5 11z" fill="${W}"/><rect x="22" y="25" width="4" height="4" fill="${D}" opacity=".3"/>`,
+`<circle cx="32" cy="32" r="16" fill="${W}"/><circle cx="32" cy="32" r="12" fill="none" stroke="${D}" stroke-width="1.6" opacity=".35"/><rect x="29" y="23" width="6" height="18" rx="2" fill="${D}"/>`,
+`<path d="M44 14h7v7L31 41l-7-7z" fill="${W}"/><path d="M19 37l8 8" stroke="${W}" stroke-width="4" stroke-linecap="round"/><path d="M23 41l-7 7" stroke="${W}" stroke-width="4" stroke-linecap="round"/>`,
+`<path d="M32 14 47 19.5V30c0 9.5-6.5 15.5-15 19.5-8.5-4-15-10-15-19.5V19.5z" fill="${W}"/><path d="M32 19v26M22 28h20" stroke="${D}" stroke-width="2.5"/>`,
+`<path d="M28 14h8v9l9 14a8 8 0 0 1-7 12H26a8 8 0 0 1-7-12l9-14z" fill="${W}"/><path d="M21 37h22" stroke="${D}" stroke-width="2.4"/><circle cx="29" cy="43" r="2" fill="${D}" opacity=".4"/><circle cx="35" cy="41" r="1.5" fill="${D}" opacity=".4"/>`,
+`<polygon points="32,13 37.5,25.5 51,26.5 40.5,35.5 43.8,49 32,41.8 20.2,49 23.5,35.5 13,26.5 26.5,25.5" fill="${W}"/>`,
+`<path d="M18 39v-7a14 14 0 0 1 28 0v7" fill="none" stroke="${W}" stroke-width="4"/><rect x="13" y="34" width="10" height="15" rx="3.5" fill="${W}"/><rect x="41" y="34" width="10" height="15" rx="3.5" fill="${W}"/>`,
+`<path d="M32 11c8 6 10 16 8 26H24c-2-10 0-20 8-26z" fill="${W}"/><circle cx="32" cy="25" r="4" fill="${D}"/><path d="M24 31l-7 9h7zM40 31l7 9h-7z" fill="${W}"/><path d="M27.5 39l4.5 11 4.5-11z" fill="#ffd23f"/>`];
+const CAN_PHOTO=!!window.GOTY_CONFIG;
+const hashIdx=s=>{let x=0;for(const ch of String(s||"x"))x=(x*31+ch.charCodeAt(0))>>>0;return x%16};
+const avIdx=(p,pid)=>{const a=p&&p.avatar;return typeof a==="number"&&a>=0&&a<16?a:hashIdx(pid||(p&&p.apodo))};
+const avSvg=i=>`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="32" fill="${AVC[i%AVC.length]}"/>${AVG[i]}</svg>`;
+const fotoOf=pid=>{const f=CAN_PHOTO&&pid&&fotos[pid];return f&&typeof f.img==="string"&&/^data:image\/(jpeg|webp|png);base64,/.test(f.img)?f.img:null};
+const avHTML=(p,pid)=>{const f=fotoOf(pid);return f?`<img src="${esc(f)}" alt="">`:avSvg(avIdx(p,pid))};
+const myPid=()=>uid||"local";
+
 const CATS=[
 {id:"goty",n:"Juego del año",p:10,o:["007 First Light","Control Resonant","Grand Theft Auto VI","Phantom Blade Zero","Resident Evil Requiem","Zelda: Ocarina of Time"]},
 {id:"dir",n:"Mejor dirección",o:["Control Resonant","Grand Theft Auto VI","Phantom Blade Zero","Pragmata","Resident Evil Requiem"]},
@@ -355,7 +403,7 @@ if(!me.q||typeof me.q!=="object")me.q={};if(!me.om||typeof me.om!=="object")me.o
 const saveMeLocal=()=>ls.set("goty.me",JSON.stringify(me));saveMeLocal();
 let marked={},winners={},omres={};
 try{marked=JSON.parse(ls.get("goty.marks")||"{}");winners=JSON.parse(ls.get("goty.win")||"{}");omres=JSON.parse(ls.get("goty.omres")||"{}")}catch(e){}
-let players={};
+let players={},fotos={};
 let cel=+(ls.get("goty.cel")||0);
 let hosting=false;
 let fFilter="all",bFilter="all",pick=[],tab="bingo";
@@ -382,7 +430,7 @@ function sure(btn,fn){const back=()=>{btn.innerHTML=sureHtml.get(btn);sureHtml.d
 
 function render(){
   const s=score(me);
-  $("who").textContent=me.apodo||"invitado";
+  $("who").textContent=me.apodo||"invitado";$("myAv").innerHTML=avHTML(me,myPid());if($("prof").classList.contains("on"))renderProf();
   $("modeName").textContent=MODES[me.modo]||"Normal";
   $("card").classList.toggle("x",me.modo==="extremo");
   document.querySelectorAll("[data-mode]").forEach(b=>{if(!sureHtml.has(b)){b.classList.toggle("sel",b.dataset.mode===me.modo);b.setAttribute("aria-pressed",b.dataset.mode===me.modo)}});
@@ -424,7 +472,7 @@ function renderBoard(){
   const firstB=rows.filter(r=>r.s.lines).sort((a,b)=>a.s.at-b.s.at)[0];
   $("board").innerHTML=rows.map((r,i)=>{const s=r.s;let tag="";if(s.full)tag=`<span class="tag full">APAGÓN</span>`;else if(s.lines)tag=`<span class="tag">${r===firstB?"1er BINGO":"BINGO"}</span>`;
     const br=[`Bingo ${s.bp}`,`Quiniela ${s.qp}`,`Más/menos ${s.op}`];if(s.goldHit)br.push(`★ ${esc(txt(r.p.dorada))} +${GOLD_PTS}`);else br.push(r.p.dorada?"Dorada secreta":"Sin dorada");
-    return `<li class="${r.id===uid||r.id==="local"?"me":""}"><span class="pos">${i+1}</span><span class="nm">${esc(r.p.apodo)}<span class="md">${esc(MODES[r.p.modo]||"Normal")}</span>${tag}</span><span class="sc">${s.pts}</span><span class="br">${br.join(" · ")}</span></li>`}).join("");
+    return `<li class="${r.id===uid||r.id==="local"?"me":""}"><span class="pos">${i+1}</span><span class="av">${avHTML(r.p,r.id==="local"?myPid():r.id)}</span><span class="nm">${esc(r.p.apodo)}<span class="md">${esc(MODES[r.p.modo]||"Normal")}</span>${tag}</span><span class="sc">${s.pts}</span><span class="br">${br.join(" · ")}${hosting&&fotoOf(r.id)&&r.id!==uid?` · <button class="rmf" data-rmf="${esc(r.id)}">Quitar foto</button>`:""}</span></li>`}).join("");
 }
 function votesFor(key,field){const c={};Object.values(players).forEach(p=>{const v=p&&p[field]&&p[field][key];if(v!=null)c[v]=(c[v]||0)+1});return c}
 function renderQ(){
@@ -469,7 +517,7 @@ let saving=Promise.resolve();
 function savePlayer(){
   saveMeLocal();
   if(!(shared&&uid&&me.apodo))return Promise.resolve();
-  saving=saving.then(async()=>{const d={apodo:me.apodo,semilla:me.semilla,modo:me.modo,q:me.q,om:me.om,pin:me.pin||null,t:Date.now()};if(me.carton)d.carton=me.carton;if(me.dorada)d.dorada=me.dorada;try{await db.collection("jugadores").doc(uid).set(d)}catch(e){toast("No se pudo guardar en el marcador compartido.")}});
+  saving=saving.then(async()=>{const d={apodo:me.apodo,semilla:me.semilla,modo:me.modo,q:me.q,om:me.om,avatar:typeof me.avatar==="number"?me.avatar:null,pin:me.pin||null,t:Date.now()};if(me.carton)d.carton=me.carton;if(me.dorada)d.dorada=me.dorada;try{await db.collection("jugadores").doc(uid).set(d)}catch(e){toast("No se pudo guardar en el marcador compartido.")}});
   return saving;
 }
 async function setMode(m){
@@ -500,6 +548,8 @@ document.addEventListener("click",e=>{
   if(t.dataset.id)toggle(t.dataset.id);
   else if(t.dataset.q)qClick(t.dataset.q,+t.dataset.i);
   else if(t.dataset.qc)qLock(t.dataset.qc);
+  else if(t.dataset.av!=null&&t.closest('#avGrid')){me.avatar=+t.dataset.av;if(fotoOf(myPid()))setFoto(null);savePlayer();render()}
+  else if(t.dataset.rmf){if(hosting){const id=t.dataset.rmf;const prev=fotos[id];const next={img:null,quitada:true,por:me.apodo,t:Date.now()};fotos[id]=next;render();if(shared)db.collection("fotos").doc(id).set(next).catch(()=>{fotos[id]=prev;render();toast("No se pudo quitar la foto.")})}}
   else if(t.dataset.o)oClick(t.dataset.o,t.dataset.v);
   else if(t.dataset.mode){const m=t.dataset.mode;if(m!=="propio"&&m!==me.modo&&score(me).n>0)sure(t,()=>setMode(m));else setMode(m)}
   else if(t.dataset.f){fFilter=t.dataset.f;document.querySelectorAll("[data-f]").forEach(b=>b.classList.toggle("sel",b===t));renderEvents()}
@@ -557,14 +607,14 @@ function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w
 async function drawCard(){
   try{await document.fonts.ready}catch(e){}
   const W=1200,H=1560,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
-  const s=score(me),extreme=me.modo==="extremo";
+  const s=score(me),extreme=me.modo==="extremo";const avImg=await avatarImage();
   const g=c.createRadialGradient(W/2,-200,100,W/2,200,1400);g.addColorStop(0,"#2c2678");g.addColorStop(1,"#15123a");c.fillStyle=g;c.fillRect(0,0,W,H);
   c.fillStyle="#f3f1ff";c.font='72px Bungee,Impact,sans-serif';c.textBaseline="alphabetic";c.fillText("Bingo de los ",70,130);const tw=c.measureText("Bingo de los ").width;c.fillStyle="#ffd23f";c.fillText("GOTY",70+tw,130);
   c.fillStyle="#a9a3d9";c.font='700 30px "Atkinson Hyperlegible",sans-serif';c.fillText("The Game Awards 2026",70,180);
   const cx=60,cy=220,cw=W-120,ch=1220;
   c.fillStyle=extreme?"#ff7a1a":"#ffffff33";rr(c,cx-8,cy-8,cw+16,ch+16,30);c.fill();
   c.fillStyle="#ffffff";rr(c,cx,cy,cw,ch,24);c.fill();
-  c.fillStyle="#6a66a0";c.font='28px "Atkinson Hyperlegible",sans-serif';c.fillText("Cartón de ",cx+30,cy+58);const w1=c.measureText("Cartón de ").width;c.fillStyle="#1a1640";c.font='700 28px "Atkinson Hyperlegible",sans-serif';const nm=me.apodo||"invitado";c.fillText(nm,cx+30+w1,cy+58);const w2=c.measureText(nm).width;c.fillStyle="#6a66a0";c.font='28px "Atkinson Hyperlegible",sans-serif';c.fillText(" · "+(MODES[me.modo]||"Normal"),cx+30+w1+w2,cy+58);
+  c.fillStyle="#6a66a0";c.font='28px "Atkinson Hyperlegible",sans-serif';if(avImg){c.save();c.beginPath();c.arc(cx+58,cy+48,28,0,Math.PI*2);c.clip();c.drawImage(avImg,cx+30,cy+20,56,56);c.restore()}c.fillText("Cartón de ",cx+98,cy+58);const w1=c.measureText("Cartón de ").width;c.fillStyle="#1a1640";c.font='700 28px "Atkinson Hyperlegible",sans-serif';const nm=me.apodo||"invitado";c.fillText(nm,cx+98+w1,cy+58);const w2=c.measureText(nm).width;c.fillStyle="#6a66a0";c.font='28px "Atkinson Hyperlegible",sans-serif';c.fillText(" · "+(MODES[me.modo]||"Normal"),cx+98+w1+w2,cy+58);
   c.textAlign="right";c.fillText(`${s.n}/${s.cells} · ${s.bp} pts`+(s.lines?` · ${s.lines} ${s.lines>1?"líneas":"línea"}`:""),cx+cw-30,cy+58);c.textAlign="center";
   const gap=12,pad=30,cell=(cw-pad*2-gap*4)/5,gx=cx+pad,gy=cy+175;
   const COLS=["#ff4f7b","#ffb21e","#20c997","#3aa0ff","#a77bff"];c.font='48px Bungee,Impact,sans-serif';["G","O","T","Y","★"].forEach((L,i)=>{const x=gx+i*(cell+gap);c.fillStyle=extreme?"#ff7a1a":COLS[i];rr(c,x,gy-92,cell,72,14);c.fill();c.fillStyle="#fff";c.fillText(L,x+cell/2,gy-38)});
@@ -597,6 +647,22 @@ $("dlPdf").addEventListener("click",e=>saveFile("pdf",e.currentTarget));
 document.querySelectorAll(".dl").forEach(b=>b.hidden=false);
 
 $("share").addEventListener("click",async()=>{const u=location.origin+location.pathname+"?sala="+SALA;try{await navigator.clipboard.writeText(u);toast("Link copiado: compártelo con tus amigos.")}catch(e){toast(u)}});
+function renderProf(){
+  const cur=avIdx(me,myPid()),hasF=!!fotoOf(myPid());
+  $("profAv").innerHTML=avHTML(me,myPid());
+  $("avGrid").innerHTML=AVG.map((_,i)=>`<button data-av="${i}" class="${!hasF&&i===cur?"sel":""}" aria-pressed="${!hasF&&i===cur}"><span class="av">${avSvg(i)}</span>${AVN[i]}</button>`).join("");
+  $("fotoLbl").hidden=!CAN_PHOTO;$("fotoRm").hidden=!hasF;
+  const f=fotos[myPid()];$("profTxt").textContent=f&&f.quitada&&!hasF?"El anfitrión quitó tu foto. Elige un avatar o sube otra.":CAN_PHOTO?"Elige uno de la casa o sube tu foto.":"Elige el que más te represente.";
+}
+function openProf(){if(needName())return;$("prof").classList.add("on");renderProf();$("prof").scrollIntoView({block:"start",behavior:"smooth"})}
+$("myAv").addEventListener("click",openProf);
+$("profOk").addEventListener("click",()=>$("prof").classList.remove("on"));
+async function setFoto(img,extra){const id=myPid();const prev=fotos[id];const next=Object.assign({img,t:Date.now()},extra||{});fotos[id]=next;render();if(shared&&uid){try{await db.collection("fotos").doc(uid).set(next)}catch(e){fotos[id]=prev;render();toast("No se pudo guardar la foto. Prueba con una imagen más chica.")}}}
+$("fotoRm").addEventListener("click",()=>{setFoto(null);toast("Foto quitada.")});
+function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const S=128,cv=document.createElement("canvas");cv.width=cv.height=S;const c=cv.getContext("2d");const m=Math.min(im.naturalWidth,im.naturalHeight);c.drawImage(im,(im.naturalWidth-m)/2,(im.naturalHeight-m)/2,m,m,0,0,S,S);URL.revokeObjectURL(u);let q=.82,d=cv.toDataURL("image/jpeg",q);while(d.length>16000&&q>.3){q-=.12;d=cv.toDataURL("image/jpeg",q)}d.length>16000?ko(new Error("big")):ok(d)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error("bad"))};im.src=u})}
+$("fotoIn").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!uid){toast("Primero entra con tu apodo.");return}try{const d=await shrink(f);await setFoto(d);toast("Foto lista.")}catch(err){toast("No pude leer esa imagen. Prueba con una JPG o PNG.")}});
+function avatarImage(){return new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>ok(null);const f=fotoOf(myPid());im.src=f||URL.createObjectURL(new Blob([avSvg(avIdx(me,myPid()))],{type:"image/svg+xml"}))})}
+
 function goLocal(msg){if(!shared)$("status").textContent=msg}
 const toMap=snap=>{const m={};snap.docs.forEach(s=>{if(s.exists)m[s.id]=s.data()});return m};
 const SALA=((new URLSearchParams(location.search).get("sala")||(window.GOTY_CONFIG||{}).SALA||"general").toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,40))||"general";
@@ -605,7 +671,7 @@ async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncod
 const SES="goty.ses."+SALA;
 let ses=null;try{ses=JSON.parse(ls.get(SES)||"null")}catch(e){}
 function joinErr(m){$("joinErr").textContent=m||""}
-function adopt(p){me.semilla=p.semilla||me.semilla;me.modo=p.modo||"normal";me.carton=p.carton||null;me.dorada=p.dorada||null;me.q=Object.assign({},p.q||{});me.om=Object.assign({},p.om||{});if(p.apodo)me.apodo=p.apodo;saveMeLocal()}
+function adopt(p){me.semilla=p.semilla||me.semilla;me.modo=p.modo||"normal";me.carton=p.carton||null;me.dorada=p.dorada||null;me.q=Object.assign({},p.q||{});me.om=Object.assign({},p.om||{});me.avatar=typeof p.avatar==="number"?p.avatar:null;if(p.apodo)me.apodo=p.apodo;saveMeLocal()}
 function freshMe(){me={apodo:"",semilla:newSeed(),modo:"normal",carton:null,dorada:null,q:{},om:{},pin:null};saveMeLocal();cel=0;ls.set("goty.cel","0")}
 async function login(apodo,pin){
   joinErr("");
@@ -618,7 +684,7 @@ async function login(apodo,pin){
   uid=id;ses={uid:id,apodo,pin:ph};ls.set(SES,JSON.stringify(ses));
   if(ex&&ex.semilla){adopt(ex);me.apodo=ex.apodo||apodo}else{me.apodo=apodo}
   me.pin=ph;$("join").classList.remove("on");$("pin").value="";$("logout").hidden=false;
-  await savePlayer();render();toast(ex?"Ya volviste, "+me.apodo+". Tu cartón sigue igual.":"Listo, ya estás en la sala.");
+  await savePlayer();render();toast(ex?"Ya volviste, "+me.apodo+". Tu cartón sigue igual.":"Listo, ya estás en la sala.");if(!ex)openProf();
 }
 function logout(){ses=null;uid=null;try{localStorage.removeItem(SES)}catch(e){}freshMe();$("logout").hidden=true;$("join").classList.add("on");$("apodo").value="";render();$("apodo").focus()}
 $("logout").addEventListener("click",e=>sure(e.currentTarget,logout));
@@ -642,6 +708,7 @@ const timer=setTimeout(()=>goLocal("Sin conexión · modo local"),10000);
   db.collection("eventos").onSnapshot(snap=>{marked=toMap(snap);got.e=true;ready();render()},()=>{clearTimeout(timer);goLocal("No se pudo conectar · modo local")});
   db.collection("ganadores").onSnapshot(snap=>{winners=toMap(snap);const ok=hostOk();if(hosting&&!ok){hosting=false;applyHost()}else if(!hosting&&ok&&ls.get("goty.host."+SALA)==="1"){hosting=true;applyHost()}render()},()=>{});
   db.collection("omres").onSnapshot(snap=>{omres=toMap(snap);render()},()=>{});
+  if(CAN_PHOTO)db.collection("fotos").onSnapshot(snap=>{fotos=toMap(snap);render()},()=>{});
   db.collection("jugadores").onSnapshot(snap=>{players=toMap(snap);
     const mine=uid?players[uid]:null;
     if(mine&&ses&&mine.pin&&mine.pin!==ses.pin){logout();joinErr("Tu sesión ya no es válida: alguien cambió el PIN de ese apodo. Entra de nuevo.")}
