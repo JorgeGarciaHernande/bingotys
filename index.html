@@ -48,6 +48,8 @@ header h1 span{color:var(--gold)}
 .status.live{color:#7ef0cf;border-color:#20c99766}
 .host{min-height:36px;font-size:14px;padding:4px 12px;border-radius:99px;border:1px dashed var(--mut);background:transparent;color:var(--mut)}
 .host.on{background:var(--gold);color:#15123a;border:1px solid var(--gold);font-weight:700}
+.lockb{display:none}body.hosting .lockb{display:inline-block;border-style:solid;border-color:var(--hot);color:var(--hot)}body.hosting .lockb.on{background:var(--hot);color:#15123a}
+.lockban{display:none;margin:-4px 0 14px;padding:10px 14px;border-radius:12px;background:#ff7a1a22;border:1px solid var(--hot);font-size:15px}.lockban.on{display:block}
 nav.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:18px;border-bottom:1px solid var(--line)}
 nav.tabs a{flex:none;padding:10px 16px;color:var(--mut);text-decoration:none;font-weight:700;border-bottom:3px solid transparent;min-height:44px}
 nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
@@ -59,11 +61,13 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
   </div>
   <div class="hstat">
     <button class="host" id="host" aria-pressed="false">Modo anfitrión: apagado</button>
+    <button class="host lockb" id="lockBtn">Cerrar apuestas</button>
     <button class="host" id="share">Copiar link de la sala</button>
     <button class="host" id="logout" hidden>Cambiar de jugador</button>
     <div class="status" id="status">Conectando…</div>
   </div>
 </header>
+<div class="lockban" id="lockBan" role="status"></div>
 <nav class="tabs" aria-label="Juegos">
   <a href="#bingo" data-tab="bingo">Bingo</a>
   <a href="#quiniela" data-tab="quiniela">Quiniela</a>
@@ -146,7 +150,7 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
 
   <div class="gold">
     <h2>Casilla dorada</h2>
-    <div style="font-size:15px">Apuesta secreta a <b>un solo evento extremo</b>. Si pasa, ganas <b class="goldt">+25 puntos</b>, esté o no en tu cartón. Nadie ve cuál elegiste hasta que pase, y se cierra cuando empieza la gala.</div>
+    <div style="font-size:15px">Apuesta secreta a <b>un solo evento extremo</b>. Si pasa, ganas <b class="goldt">+25 puntos</b>, esté o no en tu cartón. Nadie ve cuál elegiste hasta que pase. Se puede cambiar hasta que el anfitrión cierre las apuestas.</div>
     <div class="pick" id="goldPick"></div>
     <div class="row"><select id="goldSel" aria-label="Elegir casilla dorada"></select><button class="btn" id="goldSave">Apostar</button></div>
   </div>
@@ -202,15 +206,15 @@ body.hosting .hostbar{display:block}
 </style>
 <section class="tab" id="tab-quiniela">
   <div class="qtop"><h2>Quiniela de ganadores</h2><div class="qsum" id="qsum"></div></div>
-  <div class="hostbar">Modo anfitrión: toca un nominado para marcarlo como <b>ganador para todos</b>. Tócalo otra vez para quitarlo.</div>
-  <p class="note" style="margin:0 0 12px">Elige quién gana cada categoría. Puedes cambiar tu voto hasta que anuncien al ganador. Aciertos: 3 puntos, Juego del año <b class="goldt">10</b>. Nominados oficiales de The Game Awards 2026.</p>
+  <div class="hostbar">Modo anfitrión: toca un nominado para marcarlo como <b>ganador para todos</b>. Tócalo otra vez para quitarlo (la categoría sigue cerrada para votar). Para votar tú, apaga el modo anfitrión.</div>
+  <p class="note" style="margin:0 0 12px">Elige quién gana cada categoría. Puedes cambiar tu voto hasta que anuncien al ganador; después la categoría queda cerrada. Aciertos: 3 puntos, Juego del año <b class="goldt">10</b>. Nominados oficiales de The Game Awards 2026.</p>
   <div class="qlist" id="qlist"></div>
 </section>
 
 <section class="tab" id="tab-masomenos">
   <div class="qtop"><h2>Más o menos</h2><div class="qsum" id="osum"></div></div>
   <div class="hostbar">Modo anfitrión: al final, marca si cada cosa fue <b>más</b> o <b>menos</b>.</div>
-  <p class="note" style="margin:0 0 12px">Apuesta si el número real queda arriba o abajo de la línea. Cada acierto vale 4 puntos. Se cierra cuando empieza la gala. Las líneas son nuestras, puestas a ojo.</p>
+  <p class="note" style="margin:0 0 12px">Apuesta si el número real queda arriba o abajo de la línea. Cada acierto vale 4 puntos. Se puede cambiar hasta que el anfitrión cierre las apuestas. Las líneas son nuestras, puestas a ojo.</p>
   <div class="qlist" id="olist"></div>
 </section>
 </div>
@@ -324,7 +328,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const txt=id=>typeof id!=="string"?"":id==="free"?FREE:(POOL[id[0]]||[])[+id.slice(1)];
 const allIds=p=>(p==="h"?[]:EVENTS.map((_,i)=>"e"+i)).concat(p==="e"?[]:HARD.map((_,i)=>"h"+i));
-const started=()=>Date.now()>=SHOW.getTime();
+const locked=()=>!!(winners._lock&&winners._lock.cerrado);
+const lockedMsg=()=>toast("Las apuestas ya están cerradas.");
 
 function rng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}let a=h>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function shuffle(arr,r){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -375,7 +380,7 @@ function render(){
   document.querySelectorAll("[data-mode]").forEach(b=>{if(!sureHtml.has(b)){b.classList.toggle("sel",b.dataset.mode===me.modo);b.setAttribute("aria-pressed",b.dataset.mode===me.modo)}});
   $("mine").textContent=`${s.n}/${s.cells} · ${s.bp} pts`+(s.lines?` · ${s.lines} ${s.lines>1?"líneas":"línea"}`:"");
   $("grid").innerHTML=s.c.map((id,k)=>{const cls="cell"+(id==="free"?" free":"")+(id[0]==="h"?" hard":"")+(isOn(id)&&id!=="free"?" on":"")+(s.win.has(k)?" win":"");return `<button class="${cls}" style="--k:var(--c${k%5})" data-id="${id}" aria-pressed="${isOn(id)}"><span>${esc(txt(id))}</span></button>`}).join("");
-  $("reroll").disabled=me.modo==="propio";
+  $("reroll").disabled=me.modo==="propio"||locked();$("openBuild").disabled=locked();document.querySelectorAll("[data-mode]").forEach(b=>b.disabled=locked()&&b.dataset.mode!==me.modo);renderLock();
   renderGold(s);renderEvents();renderFeed();renderBoard();renderQ();renderOM();
   const lvl=s.full?2:s.lines?1:0;
   if(lvl>cel){$("bingT").textContent=lvl===2?"¡APAGÓN!":"¡BINGO!";$("bingMsg").textContent=lvl===2?"Llenaste el cartón completo. +20 puntos.":"Completaste una línea. ¡Grítalo en el chat!";$("bing").classList.add("on")}
@@ -386,10 +391,10 @@ function renderGold(s){
   const sel=$("goldSel");
   if(!sel.options.length)sel.innerHTML=`<option value="">Elige un evento extremo…</option>`+HARD.map((t,i)=>`<option value="h${i}">${esc(t)}</option>`).join("");
   if(document.activeElement!==sel)sel.value=me.dorada||"";
-  const lock=started();
+  const lock=locked();
   sel.disabled=lock;$("goldSave").disabled=lock;
   const p=$("goldPick");p.classList.toggle("hit",s.goldHit);
-  p.textContent=me.dorada?(s.goldHit?`★ ¡Pasó! ${txt(me.dorada)} · +${GOLD_PTS}`:`Tu apuesta: ${txt(me.dorada)}`):(lock?"No apostaste a tiempo.":"Todavía no eliges.");
+  p.textContent=me.dorada?(s.goldHit?`★ ¡Pasó! ${txt(me.dorada)} · +${GOLD_PTS}`:`Tu apuesta: ${txt(me.dorada)}`):(lock?"No apostaste antes del cierre.":"Todavía no eliges.");
 }
 function renderEvents(){
   const q=$("q").value.trim().toLowerCase();const inCard=new Set(cardOf(me));
@@ -418,12 +423,13 @@ function renderQ(){
   const s=score(me);const picked=CATS.filter(k=>me.q[k.id]!=null).length;const done=CATS.filter(k=>winners[k.id]&&typeof winners[k.id].idx==="number").length;
   $("qsum").innerHTML=`Votaste <b>${picked}/${CATS.length}</b> · anunciadas <b>${done}</b> · aciertos <b>${s.qok}</b> (${s.qp} pts)`;
   $("qlist").innerHTML=CATS.map(k=>{const w=winners[k.id];const wi=w&&typeof w.idx==="number"?w.idx:null;const mine=me.q[k.id];const show=wi!=null||hosting;const v=show?votesFor(k.id,"q"):{};
-    const opts=k.o.map((o,i)=>{const cls=(i===mine?"me ":"")+(i===wi?"w ":"")+(wi!=null&&i===mine&&i!==wi?"miss":"");const nv=v[i]?`<span class="v">${v[i]} ${v[i]>1?"votos":"voto"}</span>`:"";return `<button data-q="${k.id}" data-i="${i}" class="${cls}" ${wi!=null&&!hosting?"disabled":""}>${esc(o)}${nv}</button>`}).join("");
+    const opts=k.o.map((o,i)=>{const cls=(i===mine?"me ":"")+(i===wi?"w ":"")+(wi!=null&&i===mine&&i!==wi?"miss":"");const nv=v[i]?`<span class="v">${v[i]} ${v[i]>1?"votos":"voto"}</span>`:"";return `<button data-q="${k.id}" data-i="${i}" class="${cls}" ${(wi!=null||(w&&w.cerrada))&&!hosting?"disabled":""}>${esc(o)}${nv}</button>`}).join("");
     const res=wi!=null?`<div class="qres">${mine===wi?`<b class="goldt">¡Le atinaste!</b> +${k.p||3}`:mine!=null?"Fallaste esta.":"No votaste."} Ganó <b>${esc(k.o[wi])}</b>.</div>`:"";
-    return `<div class="qc ${wi!=null?"done":""}"><h3>${esc(k.n)}<small>${k.p||3} pts</small></h3><div class="opts">${opts}</div>${res}</div>`}).join("");
+    const res2=wi==null&&w&&w.cerrada?`<div class="qres">Categoría cerrada: se quitó el ganador anunciado y ya no se puede votar.</div>`:"";
+    return `<div class="qc ${wi!=null?"done":""}"><h3>${esc(k.n)}<small>${k.p||3} pts</small></h3><div class="opts">${opts}</div>${res}${res2}</div>`}).join("");
 }
 function renderOM(){
-  const s=score(me);const lock=started();const picked=OM.filter(o=>me.om[o.id]).length;
+  const s=score(me);const lock=locked();const picked=OM.filter(o=>me.om[o.id]).length;
   $("osum").innerHTML=`Apostaste <b>${picked}/${OM.length}</b> · aciertos <b>${s.ook}</b> (${s.op} pts)`+(lock?" · <b>cerrado</b>":"");
   $("olist").innerHTML=OM.map(o=>{const r=omres[o.id]&&omres[o.id].res;const mine=me.om[o.id];const v=votesFor(o.id,"om");
     const b=(val,lab)=>{const cls=(mine===val?"me ":"")+(r===val?"w ":"")+(r&&mine===val&&r!==val?"miss":"");const dis=hosting?"":(lock||r)?"disabled":"";return `<button data-o="${o.id}" data-v="${val}" class="${cls}" ${dis}>${hosting?(r===val?"✓ Fue ":"Fue ")+lab.toLowerCase():lab}${v[val]?`<span class="v">${v[val]}</span>`:""}</button>`};
@@ -437,7 +443,7 @@ function renderBuild(){
   $("picks").innerHTML=allIds(bFilter).filter(id=>!q||txt(id).toLowerCase().includes(q)).map(id=>{const i=pick.indexOf(id);return `<li><button data-pick="${id}" class="${i>=0?"sel":""} ${id[0]}" aria-pressed="${i>=0}"><span class="n">${i>=0?i+1:""}</span><span>${esc(txt(id))}</span></button></li>`}).join("")||`<li class="empty">Sin resultados.</li>`;
   document.querySelectorAll("[data-bf]").forEach(b=>b.classList.toggle("sel",b.dataset.bf===bFilter));
 }
-function openBuild(){pick=me.modo==="propio"&&me.carton?me.carton.filter(id=>id!=="free"):[];$("play").style.display="none";$("build").classList.add("on");renderBuild();$("build").scrollIntoView({block:"start"})}
+function openBuild(){if(locked()){lockedMsg();return}pick=me.modo==="propio"&&me.carton?me.carton.filter(id=>id!=="free"):[];$("play").style.display="none";$("build").classList.add("on");renderBuild();$("build").scrollIntoView({block:"start"})}
 function closeBuild(){$("build").classList.remove("on");$("play").style.display=""}
 
 function needName(){if(me.apodo&&(!shared||uid))return false;$("join").classList.add("on");$("apodo").focus();toast("Primero entra con tu apodo y PIN.");return true}
@@ -458,19 +464,20 @@ function savePlayer(){
   return saving;
 }
 async function setMode(m){
+  if(locked()){lockedMsg();return}
   if(m==="propio"){openBuild();return}
   if(m===me.modo)return;
   me.modo=m;me.semilla=newSeed();await savePlayer();render();toast(m==="extremo"?"Modo extremo: suerte, la vas a necesitar.":"Cartón normal listo.");
 }
 function qClick(cid,i){
   const w=winners[cid];const wi=w&&typeof w.idx==="number"?w.idx:null;
-  if(hosting){const prev=winners[cid];const next=wi===i?{idx:null,por:me.apodo,t:Date.now()}:{idx:i,por:me.apodo,t:Date.now()};winners[cid]=next;render();put("ganadores",cid,next,()=>{winners[cid]=prev});return}
-  if(needName()||wi!=null)return;
+  if(hosting){const prev=winners[cid];const next=wi===i?{idx:null,cerrada:true,por:me.apodo,t:Date.now()}:{idx:i,cerrada:true,por:me.apodo,t:Date.now()};winners[cid]=next;render();put("ganadores",cid,next,()=>{winners[cid]=prev});return}
+  if(needName())return;if(wi!=null||(w&&w.cerrada)){toast("Esa categoría ya se cerró.");return}
   if(me.q[cid]===i)delete me.q[cid];else me.q[cid]=i;render();savePlayer();
 }
 function oClick(oid,v){
   if(hosting){const prev=omres[oid];const next={res:prev&&prev.res===v?null:v,por:me.apodo,t:Date.now()};omres[oid]=next;render();put("omres",oid,next,()=>{omres[oid]=prev});return}
-  if(needName()||started()||(omres[oid]&&omres[oid].res))return;
+  if(needName()||(omres[oid]&&omres[oid].res))return;if(locked()){lockedMsg();return}
   if(me.om[oid]===v)delete me.om[oid];else me.om[oid]=v;render();savePlayer();
 }
 
@@ -491,10 +498,17 @@ $("openBuild").addEventListener("click",openBuild);
 $("bcancel").addEventListener("click",closeBuild);
 $("bclear").addEventListener("click",()=>{pick=[];renderBuild()});
 $("bfill").addEventListener("click",()=>{const pool=shuffle(allIds(bFilter==="h"?"h":"e").filter(id=>!pick.includes(id)),Math.random);while(pick.length<24&&pool.length)pick.push(pool.pop());renderBuild()});
-$("bsave").addEventListener("click",async()=>{if(pick.length!==24)return;me.modo="propio";me.carton=pick.slice(0,12).concat(["free"],pick.slice(12));await savePlayer();closeBuild();render();toast("Tu cartón armado ya está en juego.")});
-$("reroll").addEventListener("click",()=>{const b=$("reroll");const go=async()=>{me.semilla=newSeed();await savePlayer();render();toast("Cartón nuevo listo.")};if(score(me).n>0)sure(b,go);else go()});
-$("goldSave").addEventListener("click",async()=>{if(needName()||started())return;const v=$("goldSel").value;if(!v){toast("Elige un evento extremo primero.");return}me.dorada=v;await savePlayer();render();toast("Casilla dorada apostada. Que no se te escape.")});
+$("bsave").addEventListener("click",async()=>{if(pick.length!==24)return;if(locked()){lockedMsg();closeBuild();return}me.modo="propio";me.carton=pick.slice(0,12).concat(["free"],pick.slice(12));await savePlayer();closeBuild();render();toast("Tu cartón armado ya está en juego.")});
+$("reroll").addEventListener("click",()=>{const b=$("reroll");const go=async()=>{if(locked()){lockedMsg();return}me.semilla=newSeed();await savePlayer();render();toast("Cartón nuevo listo.")};if(score(me).n>0)sure(b,go);else go()});
+$("goldSave").addEventListener("click",async()=>{if(needName())return;if(locked()){lockedMsg();return}const v=$("goldSel").value;if(!v){toast("Elige un evento extremo primero.");return}me.dorada=v;await savePlayer();render();toast("Casilla dorada apostada. Que no se te escape.")});
 $("host").addEventListener("click",()=>{hosting=!hosting;ls.set("goty.host",hosting?"1":"0");applyHost();render()});
+function renderLock(){
+  const L=winners._lock,on=locked();
+  if(!sureHtml.has($("lockBtn")))$("lockBtn").textContent=on?"Reabrir apuestas":"Cerrar apuestas";$("lockBtn").classList.toggle("on",on);
+  const b=$("lockBan");b.classList.toggle("on",on);
+  b.textContent=on?`Apuestas cerradas${L.por?" por "+L.por:""}${L.t?" ("+new Date(L.t).toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"})+")":""}. Ya no se pueden cambiar cartones, casillas doradas ni apuestas de más o menos.`:"";
+}
+$("lockBtn").addEventListener("click",e=>{if(needName())return;const go=()=>{const prev=winners._lock;const next={cerrado:!locked(),por:me.apodo,t:Date.now()};winners._lock=next;render();toast(next.cerrado?"Apuestas cerradas para todos.":"Apuestas reabiertas.");put("ganadores","_lock",next,()=>{winners._lock=prev})};if(!locked())sure(e.currentTarget,go);else go()});
 function applyHost(){document.body.classList.toggle("hosting",hosting);$("host").classList.toggle("on",hosting);$("host").setAttribute("aria-pressed",hosting);$("host").textContent="Modo anfitrión: "+(hosting?"encendido":"apagado")}
 $("joinForm").addEventListener("submit",e=>{e.preventDefault();login($("apodo").value.trim().slice(0,20),$("pin").value.trim())});
 function route(){const h=location.hash.slice(1)||ls.get("goty.tab")||"";tab=["bingo","quiniela","masomenos"].includes(h)?h:"bingo";ls.set("goty.tab",tab);document.querySelectorAll(".tab").forEach(s=>s.classList.toggle("on",s.id==="tab-"+tab));document.querySelectorAll("[data-tab]").forEach(a=>a.classList.toggle("sel",a.dataset.tab===tab));$("evPanel").style.display=tab==="bingo"?"":"none"}
