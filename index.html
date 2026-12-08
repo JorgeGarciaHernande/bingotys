@@ -62,6 +62,8 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
   <div class="hstat">
     <button class="host" id="host" aria-pressed="false">Modo anfitrión: apagado</button>
     <button class="host lockb" id="lockBtn">Cerrar apuestas</button>
+    <button class="host lockb" id="endBtn">Terminar gala</button>
+    <button class="host seefin" id="seeFin">Ver resultados</button>
     <button class="host" id="share">Copiar link de la sala</button>
     <button class="host" id="logout" hidden>Cambiar de jugador</button>
     <div class="status" id="status">Conectando…</div>
@@ -291,6 +293,29 @@ aside{display:grid;gap:18px}
 .bing p{font-size:18px;margin:6px 0 18px}
 @keyframes pop{from{transform:scale(.3) rotate(-8deg);opacity:0}}
 </style>
+<style>
+#fin{position:fixed;inset:0;z-index:8;display:none;overflow-y:auto;background:radial-gradient(120% 80% at 50% 0,#2c2678,#15123a 70%);padding:clamp(20px,4vw,48px) max(4vw,14px)}
+#fin.on{display:block}
+.fwrap{max-width:920px;margin:0 auto}
+.fwrap>h2{font-size:clamp(34px,6.5vw,60px);text-align:center;color:var(--gold);text-wrap:balance}
+.fsub{text-align:center;color:var(--mut);margin-top:8px}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:clamp(8px,2vw,16px);margin:28px auto 8px;max-width:640px}
+.pod{display:grid;justify-items:center;gap:6px;text-align:center}
+.pod .av{width:clamp(54px,11vw,92px);height:clamp(54px,11vw,92px);border:3px solid #fff}
+.pod .pn{font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .pp{color:var(--mut);font-size:14px}
+.pod .blk{width:100%;border-radius:14px 14px 0 0;display:grid;place-items:center;font-family:Bungee,sans-serif;font-size:clamp(28px,5vw,46px);color:#15123a}
+.p1 .blk{height:clamp(110px,20vw,160px);background:var(--gold)}.p2 .blk{height:clamp(80px,14vw,115px);background:#d9d5ff}.p3 .blk{height:clamp(60px,10vw,82px);background:var(--hot)}
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px;margin:26px 0}
+.aw{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center}
+.aw .av{width:44px;height:44px}.aw b{display:block;color:var(--gold);font-size:14px}.aw span.t{font-weight:700}
+.flist{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:6px}
+.flist li{display:grid;grid-template-columns:28px 38px minmax(0,1fr) auto;gap:10px;align-items:center;background:#ffffff0a;border-radius:10px;padding:8px 12px}
+.flist .n{font-family:Bungee,sans-serif;color:var(--gold)}.flist .s{font-family:Bungee,sans-serif;font-size:18px}
+.ffoot{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.seefin{display:none}body.ended .seefin{display:inline-block}
+</style>
+<div id="fin" role="dialog" aria-label="Resultados finales"><div class="fwrap" id="finBody"></div></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="bing" id="bing"><div><div class="disp" id="bingT">¡BINGO!</div><p id="bingMsg">Completaste una línea.</p><button class="btn" id="bingOk">Seguir jugando</button></div></div>
 
@@ -384,7 +409,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const txt=id=>typeof id!=="string"?"":id==="free"?FREE:(POOL[id[0]]||[])[+id.slice(1)];
 const allIds=p=>(p==="h"?[]:EVENTS.map((_,i)=>"e"+i)).concat(p==="e"?[]:HARD.map((_,i)=>"h"+i));
-const locked=()=>!!(winners._lock&&winners._lock.cerrado);
+const ended=()=>!!(winners._fin&&winners._fin.terminada);
+const locked=()=>!!(winners._lock&&winners._lock.cerrado)||ended();
 const lockedMsg=()=>toast("Las apuestas ya están cerradas.");
 
 function rng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}let a=h>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -437,7 +463,7 @@ function render(){
   $("mine").textContent=`${s.n}/${s.cells} · ${s.bp} pts`+(s.lines?` · ${s.lines} ${s.lines>1?"líneas":"línea"}`:"");
   $("grid").innerHTML=s.c.map((id,k)=>{const cls="cell"+(id==="free"?" free":"")+(id[0]==="h"?" hard":"")+(isOn(id)&&id!=="free"?" on":"")+(s.win.has(k)?" win":"");return `<button class="${cls}" style="--k:var(--c${k%5})" data-id="${id}" aria-pressed="${isOn(id)}"><span>${esc(txt(id))}</span></button>`}).join("");
   $("reroll").disabled=me.modo==="propio"||locked();$("openBuild").disabled=locked();document.querySelectorAll("[data-mode]").forEach(b=>b.disabled=locked()&&b.dataset.mode!==me.modo);renderLock();
-  renderGold(s);renderEvents();renderFeed();renderBoard();renderQ();renderOM();
+  renderFin();renderGold(s);renderEvents();renderFeed();renderBoard();renderQ();renderOM();
   const lvl=s.full?2:s.lines?1:0;
   if(lvl>cel){$("bingT").textContent=lvl===2?"¡APAGÓN!":"¡BINGO!";$("bingMsg").textContent=lvl===2?"Llenaste el cartón completo. +20 puntos.":"Completaste una línea. ¡Grítalo en el chat!";$("bing").classList.add("on")}
   if(lvl!==cel){cel=lvl;ls.set("goty.cel",String(cel))}
@@ -510,7 +536,7 @@ async function put(col,id,val,undo){
   try{await db.collection(col).doc(id).set(val)}catch(e){undo();render();toast("No se pudo guardar. Revisa tu conexión.")}
 }
 async function toggle(id){
-  if(id==="free"||needName())return;
+  if(id==="free"||needName())return;if(ended()){toast("La gala ya terminó.");return}
   const next={on:!isOn(id),por:me.apodo,t:Date.now()};const prev=marked[id];marked[id]=next;render();
   put("eventos",id,next,()=>{marked[id]=prev});
 }
@@ -536,7 +562,7 @@ function qLock(cid){
 function qClick(cid,i){
   const w=winners[cid];const wi=w&&typeof w.idx==="number"?w.idx:null;
   if(hosting){const prev=winners[cid];const next=wi===i?{idx:null,cerrada:true,anunciada:true,por:me.apodo,t:Date.now()}:{idx:i,cerrada:true,anunciada:true,por:me.apodo,t:Date.now()};winners[cid]=next;render();put("ganadores",cid,next,()=>{winners[cid]=prev});return}
-  if(needName())return;if(wi!=null||(w&&w.cerrada)){toast("Esa categoría ya se cerró.");return}
+  if(needName())return;if(ended()){toast("La gala ya terminó.");return}if(wi!=null||(w&&w.cerrada)){toast("Esa categoría ya se cerró.");return}
   if(me.q[cid]===i)delete me.q[cid];else me.q[cid]=i;render();savePlayer();
 }
 function oClick(oid,v){
@@ -592,10 +618,10 @@ $("hostForm").addEventListener("submit",async e=>{e.preventDefault();
   ls.set("goty.hostok."+SALA,hp);$("hostAuth").classList.remove("on");setHosting(true);
 });
 function renderLock(){
-  const L=winners._lock,on=locked();
+  const L=winners._lock||{},on=!!L.cerrado||ended();
   if(!sureHtml.has($("lockBtn")))$("lockBtn").textContent=on?"Reabrir apuestas":"Cerrar apuestas";$("lockBtn").classList.toggle("on",on);
   const b=$("lockBan");b.classList.toggle("on",on);
-  b.textContent=on?`Apuestas cerradas${L.por?" por "+L.por:""}${L.t?" ("+new Date(L.t).toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"})+")":""}. Ya no se pueden cambiar cartones, casillas doradas ni apuestas de más o menos.`:"";
+  b.textContent=ended()?`La gala terminó. Resultados finales listos.`:on?`Apuestas cerradas${L.por?" por "+L.por:""}${L.t?" ("+new Date(L.t).toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"})+")":""}. Ya no se pueden cambiar cartones, casillas doradas ni apuestas de más o menos.`:"";
 }
 $("lockBtn").addEventListener("click",e=>{if(needName())return;const go=()=>{const prev=winners._lock;const next={cerrado:!locked(),por:me.apodo,t:Date.now()};winners._lock=next;render();toast(next.cerrado?"Apuestas cerradas para todos.":"Apuestas reabiertas.");put("ganadores","_lock",next,()=>{winners._lock=prev})};if(!locked())sure(e.currentTarget,go);else go()});
 function applyHost(){document.body.classList.toggle("hosting",hosting);$("host").classList.toggle("on",hosting);$("host").setAttribute("aria-pressed",hosting);$("host").textContent="Modo anfitrión: "+(hosting?"encendido":"apagado")}
@@ -667,6 +693,39 @@ $("fotoRm").addEventListener("click",()=>{setFoto(null);toast("Foto quitada.")})
 function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const S=128,cv=document.createElement("canvas");cv.width=cv.height=S;const c=cv.getContext("2d");const m=Math.min(im.naturalWidth,im.naturalHeight);c.drawImage(im,(im.naturalWidth-m)/2,(im.naturalHeight-m)/2,m,m,0,0,S,S);URL.revokeObjectURL(u);let q=.82,d=cv.toDataURL("image/jpeg",q);while(d.length>16000&&q>.3){q-=.12;d=cv.toDataURL("image/jpeg",q)}d.length>16000?ko(new Error("big")):ok(d)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error("bad"))};im.src=u})}
 $("fotoIn").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!uid){toast("Primero entra con tu apodo.");return}try{const d=await shrink(f);await setFoto(d);toast("Foto lista.")}catch(err){toast("No pude leer esa imagen. Prueba con una JPG o PNG.")}});
 function avatarImage(){return new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>ok(null);const f=fotoOf(myPid());im.src=f||URL.createObjectURL(new Blob([avSvg(avIdx(me,myPid()))],{type:"image/svg+xml"}))})}
+
+function ranking(){
+  const all=Object.entries(players).filter(([,p])=>p&&p.apodo&&p.semilla&&!p.expulsado);
+  if(!shared&&me.apodo)all.push(["local",me]);
+  return all.map(([id,p])=>({id,p,s:score(p)})).sort((a,b)=>(b.s.pts-a.s.pts)||(a.s.at-b.s.at));
+}
+function renderFin(){
+  const on=ended();document.body.classList.toggle("ended",on);
+  if(!$("endBtn").dataset.busy)$("endBtn").textContent=on?"Reabrir gala":"Terminar gala";$("endBtn").classList.toggle("on",on);
+  const F=winners._fin||{},dis=ls.get("goty.findis")===String(F.t);
+  $("fin").classList.toggle("on",on&&!dis);if(!on||dis)return;
+  const rows=ranking(),pid=r=>r.id==="local"?myPid():r.id,av=r=>`<span class="av">${avHTML(r.p,pid(r))}</span>`;
+  const pod=[1,0,2].map(i=>rows[i]?`<div class="pod p${i+1}">${av(rows[i])}<div class="pn">${esc(rows[i].p.apodo)}</div><div class="pp">${rows[i].s.pts} pts</div><div class="blk">${i+1}</div></div>`:`<div></div>`).join("");
+  const best=(f,min)=>{let b=null;rows.forEach(r=>{const v=f(r);if(v>=(min||1)&&(!b||v>f(b)))b=r});return b};
+  const aw=[];
+  const fb=rows.filter(r=>r.s.lines).sort((a,b)=>a.s.at-b.s.at)[0];if(fb)aw.push(["Primer BINGO",fb,"cantó primero"]);
+  const ap=rows.filter(r=>r.s.full);ap.forEach(r=>aw.push(["APAGÓN",r,"llenó el cartón"]));
+  const mc=best(r=>r.s.n);if(mc)aw.push(["Más casillas",mc,mc.s.n+(mc.s.n===1?" marcada":" marcadas")]);
+  const qk=best(r=>r.s.qok);if(qk)aw.push(["Rey de la quiniela",qk,qk.s.qok+(qk.s.qok===1?" acierto":" aciertos")]);
+  const om=best(r=>r.s.ook);if(om)aw.push(["Ojo de halcón",om,om.s.ook+(om.s.ook===1?" acierto":" aciertos")+" en más o menos"]);
+  rows.filter(r=>r.s.goldHit).forEach(r=>aw.push(["Dorada",r,txt(r.p.dorada)]));
+  const gw=winners.goty&&typeof winners.goty.idx==="number"?CATS[0].o[winners.goty.idx]:null;
+  $("finBody").innerHTML=`<h2>Resultados finales</h2><p class="fsub">${gw?`Juego del año: <b style="color:var(--ink)">${esc(gw)}</b> · `:""}${rows.length} ${rows.length===1?"jugador":"jugadores"}</p>
+  ${rows.length?`<div class="podium">${pod}</div>`:`<p class="fsub">Nadie jugó en esta sala.</p>`}
+  ${aw.length?`<div class="awards">${aw.map(([t,r,d])=>`<div class="aw">${av(r)}<div><b>${esc(t)}</b><span class="t">${esc(r.p.apodo)}</span><div style="font-size:13px;color:var(--mut)">${esc(d)}</div></div></div>`).join("")}</div>`:""}
+  <ol class="flist">${rows.map((r,i)=>`<li><span class="n">${i+1}</span>${av(r)}<span>${esc(r.p.apodo)}<span style="color:var(--mut);font-size:13px"> · Bingo ${r.s.bp} · Quiniela ${r.s.qp} · Más/menos ${r.s.op}${r.s.goldHit?" · Dorada "+GOLD_PTS:""}</span></span><span class="s">${r.s.pts}</span></li>`).join("")}</ol>
+  <div class="ffoot"><button class="btn ghost" id="finClose">Ver la página</button></div>`;
+}
+document.addEventListener("click",e=>{if(e.target.id==="finClose"){const F=winners._fin||{};ls.set("goty.findis",String(F.t));$("fin").classList.remove("on")}});
+$("seeFin").addEventListener("click",()=>{ls.set("goty.findis","");renderFin()});
+$("endBtn").addEventListener("click",e=>{if(needName()||!hosting)return;const btn=e.currentTarget;
+  const go=()=>{delete btn.dataset.busy;const prev=winners._fin;const next={terminada:!ended(),por:me.apodo,t:Date.now()};winners._fin=next;ls.set("goty.findis","");render();toast(next.terminada?"Gala terminada. Resultados para todos.":"Gala reabierta.");put("ganadores","_fin",next,()=>{winners._fin=prev})};
+  if(!ended()){if(btn.dataset.busy){go();return}btn.dataset.busy="1";btn.textContent="¿Seguro? Toca otra vez";setTimeout(()=>{if(btn.dataset.busy){delete btn.dataset.busy;renderFin()}},4000)}else go()});
 
 function goLocal(msg){if(!shared)$("status").textContent=msg}
 const toMap=snap=>{const m={};snap.docs.forEach(s=>{if(s.exists)m[s.id]=s.data()});return m};
