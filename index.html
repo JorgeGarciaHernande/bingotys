@@ -499,7 +499,7 @@ function renderBoard(){
   const firstB=rows.filter(r=>r.s.lines).sort((a,b)=>a.s.at-b.s.at)[0];
   $("board").innerHTML=rows.map((r,i)=>{const s=r.s;let tag="";if(s.full)tag=`<span class="tag full">APAGÓN</span>`;else if(s.lines)tag=`<span class="tag">${r===firstB?"1er BINGO":"BINGO"}</span>`;
     const br=[`Bingo ${s.bp}`,`Quiniela ${s.qp}`,`Más/menos ${s.op}`];if(s.goldHit)br.push(`★ ${esc(txt(r.p.dorada))} +${GOLD_PTS}`);else br.push(r.p.dorada?"Dorada secreta":"Sin dorada");
-    return `<li class="${r.id===uid||r.id==="local"?"me":""}"><span class="pos">${i+1}</span><span class="av">${avHTML(r.p,r.id==="local"?myPid():r.id)}</span><span class="nm">${esc(r.p.apodo)}<span class="md">${esc(MODES[r.p.modo]||"Normal")}</span>${tag}</span><span class="sc">${s.pts}</span><span class="br">${br.join(" · ")}${hosting&&fotoOf(r.id)&&r.id!==uid?` · <button class="rmf" data-rmf="${esc(r.id)}">Quitar foto</button>`:""}${hosting&&r.id!==uid&&r.id!=="local"?` · <button class="rmf" data-kick="${esc(r.id)}">Expulsar</button>`:""}</span></li>`}).join("")+kicked;
+    return `<li class="${r.id===uid||r.id==="local"?"me":""}"><span class="pos">${i+1}</span><span class="av">${avHTML(r.p,r.id==="local"?myPid():r.id)}</span><span class="nm">${esc(r.p.apodo)}<span class="md">${esc(MODES[r.p.modo]||"Normal")}</span>${tag}</span><span class="sc">${s.pts}</span><span class="br">${br.join(" · ")}${hosting&&fotoOf(r.id)&&r.id!==uid?` · <button class="rmf" data-rmf="${esc(r.id)}">Quitar foto</button>`:""}${hosting&&r.id!=="local"&&r.p.pin?` · <button class="rmf" data-rpin="${esc(r.id)}">Resetear PIN</button>`:""}${hosting&&r.id!==uid&&r.id!=="local"?` · <button class="rmf" data-kick="${esc(r.id)}">Expulsar</button>`:""}</span></li>`}).join("")+kicked;
 }
 function votesFor(key,field){const c={};Object.values(players).forEach(p=>{const v=p&&p[field]&&p[field][key];if(v!=null)c[v]=(c[v]||0)+1});return c}
 function renderQ(){
@@ -545,7 +545,7 @@ function savePlayer(){
   saveMeLocal();
   if(uid&&players[uid]&&players[uid].expulsado)return Promise.resolve();
   if(!(shared&&uid&&me.apodo))return Promise.resolve();
-  saving=saving.then(async()=>{const d={apodo:me.apodo,semilla:me.semilla,modo:me.modo,q:me.q,om:me.om,avatar:typeof me.avatar==="number"?me.avatar:null,pin:me.pin||null,t:Date.now()};if(me.carton)d.carton=me.carton;if(me.dorada)d.dorada=me.dorada;try{await db.collection("jugadores").doc(uid).set(d)}catch(e){toast("No se pudo guardar en el marcador compartido.")}});
+  saving=saving.then(async()=>{const d={apodo:me.apodo,semilla:me.semilla,modo:me.modo,q:me.q,om:me.om,avatar:typeof me.avatar==="number"?me.avatar:null,pin:(players[uid]&&"pin" in players[uid]&&!players[uid].pin)?null:(me.pin||null),t:Date.now()};if(me.carton)d.carton=me.carton;if(me.dorada)d.dorada=me.dorada;try{await db.collection("jugadores").doc(uid).set(d)}catch(e){toast("No se pudo guardar en el marcador compartido.")}});
   return saving;
 }
 async function setMode(m){
@@ -578,6 +578,8 @@ document.addEventListener("click",e=>{
   else if(t.dataset.qc)qLock(t.dataset.qc);
   else if(t.dataset.av!=null&&t.closest('#avGrid')){me.avatar=+t.dataset.av;if(fotoOf(myPid()))setFoto(null);savePlayer();render()}
   else if(t.dataset.rmf){if(hosting){const id=t.dataset.rmf;const prev=fotos[id];const next={img:null,quitada:true,por:me.apodo,t:Date.now()};fotos[id]=next;render();if(shared)db.collection("fotos").doc(id).set(next).catch(()=>{fotos[id]=prev;render();toast("No se pudo quitar la foto.")})}}
+  else if(t.dataset.rpin){if(!hosting||!shared)return;const id=t.dataset.rpin,p=players[id];if(!p)return;
+    sure(t,()=>{const prev=p;const next=Object.assign({},p,{pin:null});players[id]=next;if(id===uid)me.pin=null;render();toast((p.apodo||"Jugador")+" puede entrar con un PIN nuevo.");db.collection("jugadores").doc(id).set(next).catch(()=>{players[id]=prev;render();toast("No se pudo guardar.")})})}
   else if(t.dataset.kick||t.dataset.unkick){if(!hosting||!shared)return;const id=t.dataset.kick||t.dataset.unkick,kick=!!t.dataset.kick,p=players[id];if(!p)return;
     const go=()=>{const prev=p;const next=Object.assign({},p,{expulsado:kick,expPor:me.apodo,expT:Date.now()});players[id]=next;render();toast(kick?(p.apodo||"Jugador")+" fue expulsado.":(p.apodo||"Jugador")+" puede volver.");db.collection("jugadores").doc(id).set(next).catch(()=>{players[id]=prev;render();toast("No se pudo guardar.")})};
     if(kick)sure(t,go);else go()}
@@ -748,7 +750,7 @@ async function login(apodo,pin){
   if(ex&&ex.pin&&ex.pin!==ph){joinErr("Ese apodo ya está en esta sala y el PIN no coincide. Si no eres tú, usa otro apodo.");return}
   uid=id;ses={uid:id,apodo,pin:ph};ls.set(SES,JSON.stringify(ses));
   if(ex&&ex.semilla){adopt(ex);me.apodo=ex.apodo||apodo}else{me.apodo=apodo}
-  me.pin=ph;$("join").classList.remove("on");$("pin").value="";$("logout").hidden=false;
+  me.pin=ph;players[id]=Object.assign({},ex||{},{pin:ph});$("join").classList.remove("on");$("pin").value="";$("logout").hidden=false;
   await savePlayer();render();toast(ex?"Ya volviste, "+me.apodo+". Tu cartón sigue igual.":"Listo, ya estás en la sala.");if(!ex)openProf();
 }
 function logout(){ses=null;uid=null;try{localStorage.removeItem(SES)}catch(e){}freshMe();$("logout").hidden=true;$("join").classList.add("on");$("apodo").value="";render();$("apodo").focus()}
@@ -777,7 +779,7 @@ const timer=setTimeout(()=>goLocal("Sin conexión · modo local"),10000);
   db.collection("jugadores").onSnapshot(snap=>{players=toMap(snap);
     const mine=uid?players[uid]:null;
     if(mine&&mine.expulsado){logout();joinErr("El anfitrión te sacó de esta sala.")}
-    else if(mine&&ses&&mine.pin&&mine.pin!==ses.pin){logout();joinErr("Tu sesión ya no es válida: alguien cambió el PIN de ese apodo. Entra de nuevo.")}
+    else if(mine&&ses&&mine.pin&&mine.pin!==ses.pin&&!(me.pin===null&&!mine.pin)){logout();joinErr("Tu sesión ya no es válida: alguien cambió el PIN de ese apodo. Entra de nuevo.")}
     else if(mine&&mine.semilla){adopt(mine);me.pin=mine.pin||(ses&&ses.pin)||null}
     const first=!got.p;got.p=true;ready();if(first&&uid&&ses&&!(mine&&mine.semilla)){me.apodo=ses.apodo;me.pin=ses.pin;savePlayer()}render()},()=>{});
 })();
