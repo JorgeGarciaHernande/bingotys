@@ -27,6 +27,7 @@ create policy "goty insertar" on public.estado
     and (
       (col in ('eventos', 'jugadores', 'ganadores', 'omres') and pg_column_size(data) < 4000)
       or (col = 'fotos' and pg_column_size(data) < 24000)
+      or (col = 'maraton' and pg_column_size(data) < 16000)
     )
   );
 
@@ -40,6 +41,7 @@ create policy "goty actualizar" on public.estado
     and (
       (col in ('eventos', 'jugadores', 'ganadores', 'omres') and pg_column_size(data) < 4000)
       or (col = 'fotos' and pg_column_size(data) < 24000)
+      or (col = 'maraton' and pg_column_size(data) < 16000)
     )
   );
 

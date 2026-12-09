@@ -20,3 +20,9 @@ Cada grupo juega en su propia sala agregando `?sala=nombre` al link, por ejemplo
 - Modo anfitrión: el primero que lo prende en una sala elige el PIN de anfitrión de esa sala. Solo quien sepa ese PIN puede anunciar ganadores, marcar resultados de más o menos y cerrar o reabrir las apuestas. Cada sala tiene el suyo.
 - ¿Olvidaste el PIN de anfitrión? En Supabase → Table Editor → estado, borra la fila con col = ganadores e id = _admin de tu sala, y el siguiente que prenda el modo elige uno nuevo.
 - La anon key es pública por diseño; nunca subas la `service_role` key.
+
+## Maratón de videojuegos
+
+`maraton.html` es una trivia por turnos para 2 a 7 jugadores en la misma sala (mismo apodo y PIN que el bingo). Necesita correr una vez `maraton-migracion.sql` en Supabase. Las preguntas viven en `preguntas.json`; para editarlas, cambia `tools/build_preguntas.py` y córrelo con `python3 tools/build_preguntas.py`.
+
+La partida la conduce el dispositivo del anfitrión: si lo cierra, el juego se pausa hasta que vuelva o que otro anfitrión use "Tomar el control".

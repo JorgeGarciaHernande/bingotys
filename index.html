@@ -64,6 +64,7 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
     <button class="host lockb" id="lockBtn">Cerrar apuestas</button>
     <button class="host lockb" id="endBtn">Terminar gala</button>
     <button class="host seefin" id="seeFin">Ver resultados</button>
+    <a class="host" id="toMaraton" href="maraton.html" style="text-decoration:none;display:inline-flex;align-items:center">Ir a la maratón</a>
     <button class="host" id="share">Copiar link de la sala</button>
     <button class="host" id="logout" hidden>Cambiar de jugador</button>
     <div class="status" id="status">Conectando…</div>
@@ -679,6 +680,7 @@ $("dlPng").addEventListener("click",e=>saveFile("png",e.currentTarget));
 $("dlPdf").addEventListener("click",e=>saveFile("pdf",e.currentTarget));
 document.querySelectorAll(".dl").forEach(b=>b.hidden=false);
 
+$("toMaraton").href="maraton.html"+(SALA!=="general"?"?sala="+SALA:"");
 $("share").addEventListener("click",async()=>{const u=location.origin+location.pathname+"?sala="+SALA;try{await navigator.clipboard.writeText(u);toast("Link copiado: compártelo con tus amigos.")}catch(e){toast(u)}});
 function renderProf(){
   const cur=avIdx(me,myPid()),hasF=!!fotoOf(myPid());
