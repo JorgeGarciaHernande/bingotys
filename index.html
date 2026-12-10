@@ -80,7 +80,6 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
 <nav class="tabs" aria-label="Juegos">
   <a href="#bingo" data-tab="bingo">Bingo</a>
   <a href="#quiniela" data-tab="quiniela">Quiniela</a>
-  <a href="#masomenos" data-tab="masomenos">Más o menos</a>
 </nav>
 
 <style>
@@ -174,7 +173,7 @@ nav.tabs a.sel{color:var(--ink);border-color:var(--gold)}
     <button class="btn ghost dl" id="dlPng" hidden>Guardar PNG</button>
     <button class="btn ghost dl" id="dlPdf" hidden>Guardar PDF</button>
   </div>
-  <p class="note">Toca una casilla cuando pase en la gala: se marca para todos. Puntos: casilla normal 1, extrema <span class="hot">3</span>, línea +5, apagón (cartón lleno) +20.</p>
+  <p class="note">Toca una casilla cuando pase en la gala: tus marcas solo cuentan para tu cartón. Lo que marca el anfitrión cuenta para todos y la casilla dorada solo vale con su marca. Puntos: casilla normal 1, extrema <span class="hot">3</span>, línea +5, apagón (cartón lleno) +20.</p>
 
   <div class="gold">
     <h2>Casilla dorada</h2>
@@ -388,7 +387,7 @@ const CATS=[
 {id:"esg",n:"Mejor juego de esports",o:["Counter-Strike 2","Dota 2","League of Legends","Mobile Legends: Bang Bang","Valorant"]},
 {id:"esa",n:"Mejor atleta de esports",o:["Chovy (Gen.G)","Donk (Team Spirit)","Erde (LOUD)","Yatoro (Team Spirit)","ZywOo (Team Vitality)"]},
 {id:"est",n:"Mejor equipo de esports",o:["Gen.G (LoL)","LOUD (Valorant)","Team Falcons (CS2)","Team Falcons (Rocket League)","Team Spirit (Dota 2)","Team Vitality (CS2)"]}];
-const OM=[
+const OM=[];const OM_RETIRADO=[
 {id:"dur",q:"Duración de la gala (sin preshow)",l:"3 h 15 min"},
 {id:"gta",q:"Premios que gana GTA VI",l:"3.5"},
 {id:"nin",q:"Premios para juegos de Nintendo",l:"2.5"},
@@ -435,15 +434,19 @@ let cel=+(ls.get("goty.cel")||0);
 let hosting=false;
 let fFilter="all",bFilter="all",pick=[],tab="bingo";
 
-const isOn=id=>id==="free"||!!(marked[id]&&marked[id].on);
+const gOn=id=>!!(marked[id]&&marked[id].on);
+const pOn=(p,id)=>id==="free"||gOn(id)||!!(p&&p.marks&&p.marks[id]);
+const mt=(p,id)=>gOn(id)?(marked[id].t||0):((p&&p.marks&&p.marks[id])||0);
+const isOn=id=>pOn(me,id);
 function score(p){
   const c=cardOf(p);let n=0,bp=0;
-  c.forEach(id=>{if(id!=="free"&&isOn(id)){n++;bp+=id[0]==="h"?3:1}});
+  const on=id=>pOn(p,id);
+  c.forEach(id=>{if(id!=="free"&&on(id)){n++;bp+=id[0]==="h"?3:1}});
   let lines=0,at=Infinity;const win=new Set();
-  for(const L of LINES){if(L.every(k=>isOn(c[k]))){lines++;L.forEach(k=>win.add(k));const t=Math.max(...L.map(k=>c[k]==="free"?0:(marked[c[k]].t||0)));if(t<at)at=t}}
-  const full=c.every(isOn);
+  for(const L of LINES){if(L.every(k=>on(c[k]))){lines++;L.forEach(k=>win.add(k));const t=Math.max(...L.map(k=>c[k]==="free"?0:mt(p,c[k])));if(t<at)at=t}}
+  const full=c.every(on);
   bp+=lines*5+(full?20:0);
-  const goldHit=!!(p.dorada&&p.dorada[0]==="h"&&isOn(p.dorada));
+  const goldHit=!!(p.dorada&&p.dorada[0]==="h"&&gOn(p.dorada));
   let qp=0,qok=0,qdone=0;const qq=p.q||{};
   CATS.forEach(k=>{const w=winners[k.id];if(w&&typeof w.idx==="number"){if(qq[k.id]!=null)qdone++;if(qq[k.id]===w.idx){qok++;qp+=k.p||3}}});
   let op=0,ook=0;const oo=p.om||{};
@@ -499,7 +502,7 @@ function renderBoard(){
   const rows=all.map(([id,p])=>({id,p,s:score(p)})).sort((a,b)=>(b.s.pts-a.s.pts)||(a.s.at-b.s.at));
   const firstB=rows.filter(r=>r.s.lines).sort((a,b)=>a.s.at-b.s.at)[0];
   $("board").innerHTML=rows.map((r,i)=>{const s=r.s;let tag="";if(s.full)tag=`<span class="tag full">APAGÓN</span>`;else if(s.lines)tag=`<span class="tag">${r===firstB?"1er BINGO":"BINGO"}</span>`;
-    const br=[`Bingo ${s.bp}`,`Quiniela ${s.qp}`,`Más/menos ${s.op}`];if(s.goldHit)br.push(`★ ${esc(txt(r.p.dorada))} +${GOLD_PTS}`);else br.push(r.p.dorada?"Dorada secreta":"Sin dorada");
+    const br=[`Bingo ${s.bp}`,`Quiniela ${s.qp}`];if(s.goldHit)br.push(`★ ${esc(txt(r.p.dorada))} +${GOLD_PTS}`);else br.push(r.p.dorada?"Dorada secreta":"Sin dorada");
     return `<li class="${r.id===uid||r.id==="local"?"me":""}"><span class="pos">${i+1}</span><span class="av">${avHTML(r.p,r.id==="local"?myPid():r.id)}</span><span class="nm">${esc(r.p.apodo)}<span class="md">${esc(MODES[r.p.modo]||"Normal")}</span>${tag}</span><span class="sc">${s.pts}</span><span class="br">${br.join(" · ")}${hosting&&fotoOf(r.id)&&r.id!==uid?` · <button class="rmf" data-rmf="${esc(r.id)}">Quitar foto</button>`:""}${hosting&&r.id!=="local"&&r.p.pin?` · <button class="rmf" data-rpin="${esc(r.id)}">Resetear PIN</button>`:""}${hosting&&r.id!==uid&&r.id!=="local"?` · <button class="rmf" data-kick="${esc(r.id)}">Expulsar</button>`:""}</span></li>`}).join("")+kicked;
 }
 function votesFor(key,field){const c={};Object.values(players).forEach(p=>{const v=p&&p[field]&&p[field][key];if(v!=null)c[v]=(c[v]||0)+1});return c}
@@ -538,15 +541,17 @@ async function put(col,id,val,undo){
 }
 async function toggle(id){
   if(id==="free"||needName())return;if(ended()){toast("La gala ya terminó.");return}
-  const next={on:!isOn(id),por:me.apodo,t:Date.now()};const prev=marked[id];marked[id]=next;render();
-  put("eventos",id,next,()=>{marked[id]=prev});
+  if(hosting){const next={on:!gOn(id),por:me.apodo,t:Date.now()};const prev=marked[id];marked[id]=next;render();
+    put("eventos",id,next,()=>{marked[id]=prev});return}
+  if(gOn(id)){toast("Esa la marcó el anfitrión para todos.");return}
+  me.marks=Object.assign({},me.marks||{});if(me.marks[id])delete me.marks[id];else me.marks[id]=Date.now();render();savePlayer();
 }
 let saving=Promise.resolve();
 function savePlayer(){
   saveMeLocal();
   if(uid&&players[uid]&&players[uid].expulsado)return Promise.resolve();
   if(!(shared&&uid&&me.apodo))return Promise.resolve();
-  saving=saving.then(async()=>{const d={apodo:me.apodo,semilla:me.semilla,modo:me.modo,q:me.q,om:me.om,avatar:typeof me.avatar==="number"?me.avatar:null,pin:(players[uid]&&"pin" in players[uid]&&!players[uid].pin)?null:(me.pin||null),t:Date.now()};if(me.carton)d.carton=me.carton;if(me.dorada)d.dorada=me.dorada;try{await db.collection("jugadores").doc(uid).set(d)}catch(e){toast("No se pudo guardar en el marcador compartido.")}});
+  saving=saving.then(async()=>{const d={apodo:me.apodo,semilla:me.semilla,modo:me.modo,q:me.q,om:me.om,marks:me.marks||{},avatar:typeof me.avatar==="number"?me.avatar:null,pin:(players[uid]&&"pin" in players[uid]&&!players[uid].pin)?null:(me.pin||null),t:Date.now()};if(me.carton)d.carton=me.carton;if(me.dorada)d.dorada=me.dorada;try{await db.collection("jugadores").doc(uid).set(d)}catch(e){toast("No se pudo guardar en el marcador compartido.")}});
   return saving;
 }
 async function setMode(m){
@@ -624,12 +629,12 @@ function renderLock(){
   const L=winners._lock||{},on=!!L.cerrado||ended();
   if(!sureHtml.has($("lockBtn")))$("lockBtn").textContent=on?"Reabrir apuestas":"Cerrar apuestas";$("lockBtn").classList.toggle("on",on);
   const b=$("lockBan");b.classList.toggle("on",on);
-  b.textContent=ended()?`La gala terminó. Resultados finales listos.`:on?`Apuestas cerradas${L.por?" por "+L.por:""}${L.t?" ("+new Date(L.t).toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"})+")":""}. Ya no se pueden cambiar cartones, casillas doradas ni apuestas de más o menos.`:"";
+  b.textContent=ended()?`La gala terminó. Resultados finales listos.`:on?`Apuestas cerradas${L.por?" por "+L.por:""}${L.t?" ("+new Date(L.t).toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"})+")":""}. Ya no se pueden cambiar cartones ni casillas doradas.`:"";
 }
 $("lockBtn").addEventListener("click",e=>{if(needName())return;const go=()=>{const prev=winners._lock;const next={cerrado:!locked(),por:me.apodo,t:Date.now()};winners._lock=next;render();toast(next.cerrado?"Apuestas cerradas para todos.":"Apuestas reabiertas.");put("ganadores","_lock",next,()=>{winners._lock=prev})};if(!locked())sure(e.currentTarget,go);else go()});
 function applyHost(){document.body.classList.toggle("hosting",hosting);$("host").classList.toggle("on",hosting);$("host").setAttribute("aria-pressed",hosting);$("host").textContent="Modo anfitrión: "+(hosting?"encendido":"apagado")}
 $("joinForm").addEventListener("submit",e=>{e.preventDefault();login($("apodo").value.trim().slice(0,20),$("pin").value.trim())});
-function route(){const h=location.hash.slice(1)||ls.get("goty.tab")||"";tab=["bingo","quiniela","masomenos"].includes(h)?h:"bingo";ls.set("goty.tab",tab);document.querySelectorAll(".tab").forEach(s=>s.classList.toggle("on",s.id==="tab-"+tab));document.querySelectorAll("[data-tab]").forEach(a=>a.classList.toggle("sel",a.dataset.tab===tab));$("evPanel").style.display=tab==="bingo"?"":"none"}
+function route(){const h=location.hash.slice(1)||ls.get("goty.tab")||"";tab=["bingo","quiniela"].includes(h)?h:"bingo";ls.set("goty.tab",tab);document.querySelectorAll(".tab").forEach(s=>s.classList.toggle("on",s.id==="tab-"+tab));document.querySelectorAll("[data-tab]").forEach(a=>a.classList.toggle("sel",a.dataset.tab===tab));$("evPanel").style.display=tab==="bingo"?"":"none"}
 window.addEventListener("hashchange",route);
 
 {const local=SHOW.toLocaleString("es-MX",{weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});$("when").innerHTML="The Game Awards · <b>"+esc(local)+"</b> (tu hora)"}
@@ -660,7 +665,7 @@ async function drawCard(){
     let fs=24,lines;do{c.font=`${free||on?"700":"400"} ${fs}px "Atkinson Hyperlegible",sans-serif`;lines=wrapLines(c,txt(id),cell-40);fs--}while((lines.length*fs*1.2>cell-30||lines.some(l=>c.measureText(l).width>cell-28))&&fs>13);
     c.fillStyle=free?"#ffd23f":"#1a1640";const lh=(fs+1)*1.18,top=y+cell/2-(lines.length-1)*lh/2+(fs+1)*.35;lines.forEach((l,i)=>c.fillText(l,x+cell/2,top+i*lh))});
   c.textAlign="left";c.fillStyle="#a9a3d9";c.font='26px "Atkinson Hyperlegible",sans-serif';
-  const foot=[`Total ${s.pts} pts`,`Bingo ${s.bp}`,`Quiniela ${s.qp}`,`Más/menos ${s.op}`];if(s.goldHit)foot.push(`Dorada +${GOLD_PTS}`);
+  const foot=[`Total ${s.pts} pts`,`Bingo ${s.bp}`,`Quiniela ${s.qp}`];if(s.goldHit)foot.push(`Dorada +${GOLD_PTS}`);
   c.fillText(foot.join("  ·  "),70,H-60);c.textAlign="right";c.fillText(new Date().toLocaleString("es-MX",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}),W-70,H-60);
   return cv;
 }
@@ -680,7 +685,6 @@ $("dlPng").addEventListener("click",e=>saveFile("png",e.currentTarget));
 $("dlPdf").addEventListener("click",e=>saveFile("pdf",e.currentTarget));
 document.querySelectorAll(".dl").forEach(b=>b.hidden=false);
 
-$("toMaraton").href="maraton.html"+(SALA!=="general"?"?sala="+SALA:"");
 $("share").addEventListener("click",async()=>{const u=location.origin+location.pathname+"?sala="+SALA;try{await navigator.clipboard.writeText(u);toast("Link copiado: compártelo con tus amigos.")}catch(e){toast(u)}});
 function renderProf(){
   const cur=avIdx(me,myPid()),hasF=!!fotoOf(myPid());
@@ -722,7 +726,7 @@ function renderFin(){
   $("finBody").innerHTML=`<h2>Resultados finales</h2><p class="fsub">${gw?`Juego del año: <b style="color:var(--ink)">${esc(gw)}</b> · `:""}${rows.length} ${rows.length===1?"jugador":"jugadores"}</p>
   ${rows.length?`<div class="podium">${pod}</div>`:`<p class="fsub">Nadie jugó en esta sala.</p>`}
   ${aw.length?`<div class="awards">${aw.map(([t,r,d])=>`<div class="aw">${av(r)}<div><b>${esc(t)}</b><span class="t">${esc(r.p.apodo)}</span><div style="font-size:13px;color:var(--mut)">${esc(d)}</div></div></div>`).join("")}</div>`:""}
-  <ol class="flist">${rows.map((r,i)=>`<li><span class="n">${i+1}</span>${av(r)}<span>${esc(r.p.apodo)}<span style="color:var(--mut);font-size:13px"> · Bingo ${r.s.bp} · Quiniela ${r.s.qp} · Más/menos ${r.s.op}${r.s.goldHit?" · Dorada "+GOLD_PTS:""}</span></span><span class="s">${r.s.pts}</span></li>`).join("")}</ol>
+  <ol class="flist">${rows.map((r,i)=>`<li><span class="n">${i+1}</span>${av(r)}<span>${esc(r.p.apodo)}<span style="color:var(--mut);font-size:13px"> · Bingo ${r.s.bp} · Quiniela ${r.s.qp}${r.s.goldHit?" · Dorada "+GOLD_PTS:""}</span></span><span class="s">${r.s.pts}</span></li>`).join("")}</ol>
   <div class="ffoot"><button class="btn ghost" id="finClose">Ver la página</button></div>`;
 }
 document.addEventListener("click",e=>{if(e.target.id==="finClose"){const F=winners._fin||{};ls.set("goty.findis",String(F.t));$("fin").classList.remove("on")}});
@@ -734,12 +738,13 @@ $("endBtn").addEventListener("click",e=>{if(needName()||!hosting)return;const bt
 function goLocal(msg){if(!shared)$("status").textContent=msg}
 const toMap=snap=>{const m={};snap.docs.forEach(s=>{if(s.exists)m[s.id]=s.data()});return m};
 const SALA=((new URLSearchParams(location.search).get("sala")||(window.GOTY_CONFIG||{}).SALA||"general").toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,40))||"general";
+$("toMaraton").href="maraton.html"+(SALA!=="general"?"?sala="+SALA:"");
 const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim().replace(/\s+/g," ");
 async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 const SES="goty.ses."+SALA;
 let ses=null;try{ses=JSON.parse(ls.get(SES)||"null")}catch(e){}
 function joinErr(m){$("joinErr").textContent=m||""}
-function adopt(p){me.semilla=p.semilla||me.semilla;me.modo=p.modo||"normal";me.carton=p.carton||null;me.dorada=p.dorada||null;me.q=Object.assign({},p.q||{});me.om=Object.assign({},p.om||{});me.avatar=typeof p.avatar==="number"?p.avatar:null;if(p.apodo)me.apodo=p.apodo;saveMeLocal()}
+function adopt(p){me.semilla=p.semilla||me.semilla;me.modo=p.modo||"normal";me.carton=p.carton||null;me.dorada=p.dorada||null;me.q=Object.assign({},p.q||{});me.om=Object.assign({},p.om||{});me.marks=Object.assign({},p.marks||{});me.avatar=typeof p.avatar==="number"?p.avatar:null;if(p.apodo)me.apodo=p.apodo;saveMeLocal()}
 function freshMe(){me={apodo:"",semilla:newSeed(),modo:"normal",carton:null,dorada:null,q:{},om:{},pin:null};saveMeLocal();cel=0;ls.set("goty.cel","0")}
 async function login(apodo,pin){
   joinErr("");
